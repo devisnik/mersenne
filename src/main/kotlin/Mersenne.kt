@@ -1,13 +1,14 @@
 fun main() {
     test()
 
-    withTiming("mersenne") {
-        for (number in 2..20000) {
+    work("mersenne") {
+        for (number in 2..5000) {
             if (!number.isPrime()) continue
-            val candidate = TWO.pow(number) - ONE
-            val lucasNumber = lucasNumber(number - 1, candidate)
-            if (lucasNumber == ZERO)
-                println("2^$number - 1")
+            schedule {
+                val candidate = TWO.pow(number) - ONE
+                if (lucasNumber(number - 1, candidate) == ZERO)
+                    println("2^$number - 1")
+            }
         }
     }
 }
@@ -27,7 +28,7 @@ private fun lucasNumber(index: Int, modulus: BigInt): BigInt {
 }
 
 private fun test() {
-    check(lucasNumber(1, bigInt(10)) == FOUR) { "lucasNumber 1" }
-    check(lucasNumber(2, bigInt(7)) == ZERO)) { "lucasNumber 2" }
+    check(lucasNumber(1, bigInt(10)) == bigInt(4)) { "lucasNumber 1" }
+    check(lucasNumber(2, bigInt(7)) == bigInt(0)) { "lucasNumber 2" }
     check(lucasNumber(4, bigInt(13)) == bigInt(12)) { "lucasNumber 3" }
 }
