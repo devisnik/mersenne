@@ -11,6 +11,7 @@ val FOUR = bigInt(4)
 
 fun Int.pow(exponent: Int): Long {
     check(this >= 0) { "only accepts non-negative numbers" }
+    check(exponent > 0) { "only accepts non-negative exponents" }
     var result : Long = 1
     for (i in 1..exponent) {
         val old = result
@@ -44,18 +45,14 @@ fun BigInt.isPrime(): Boolean {
     return true
 }
 
-private operator fun ClosedRange<BigInt>.iterator(): Iterator<BigInt> {
-    return object : Iterator<BigInt> {
-        var current = start
-        override fun hasNext(): Boolean {
-           return current.compareTo(endInclusive) == -1
+private operator fun ClosedRange<BigInt>.iterator(): Iterator<BigInt> = object : Iterator<BigInt> {
+    var current = start
 
-        }
+    override fun hasNext() = current.compareTo(endInclusive) == -1
 
-        override fun next(): BigInt {
-            current = current.inc()
-            return current
-        }
+    override fun next(): BigInt {
+        current = current.inc()
+        return current
     }
 }
 
@@ -65,7 +62,8 @@ fun Long.divisors(): List<Long> {
         if (mod(div) == 0L) {
             divisors.add(div)
             val residue = div(div)
-            if (residue != div) divisors.add(residue)
+            if (residue != div) //no square root
+                divisors.add(residue)
         }
     }
     return divisors
@@ -73,7 +71,6 @@ fun Long.divisors(): List<Long> {
 
 fun Int.root(): Int = sqrt(this.toDouble()).toInt()
 fun Long.root(): Long = sqrt(this.toDouble()).toLong()
-
 fun BigInt.root() : BigInt = sqrt()
 
 
@@ -84,12 +81,14 @@ fun main() {
     check(17L.root() == 4L)
     check(34L.root() == 5L)
     check(256L.root() == 16L)
+    check(bigInt(1024).root() == bigInt(32))
 
     check(1.isPrime().not())
     check(2.isPrime())
     check(17.isPrime())
     check(34.isPrime().not())
     check(101.isPrime())
+    check(bigInt(127).isPrime())
 
     check(16L.divisors() == listOf<Long>(1, 16, 2, 8, 4)) { "Factors of 16" }
     check(12L.divisors() == listOf<Long>(1, 12, 2, 6, 3, 4)) { "Factors of 12" }
