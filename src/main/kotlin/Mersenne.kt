@@ -2,7 +2,7 @@ fun main() {
     test()
 
     work("mersenne") {
-        for (number in 2..5000) {
+        for (number in 2..20000) {
             if (!number.isPrime()) continue
             schedule {
                 val candidate = TWO.pow(number) - ONE
@@ -12,11 +12,6 @@ fun main() {
         }
     }
 }
-
-private val ZERO = bigInt(0)
-private val ONE = bigInt(1)
-private val TWO = bigInt(2)
-private val FOUR = bigInt(4)
 
 private fun lucasNumber(index: Int, modulus: BigInt): BigInt {
     if (index == 1) return FOUR

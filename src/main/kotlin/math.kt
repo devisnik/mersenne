@@ -4,10 +4,18 @@ typealias BigInt = java.math.BigInteger
 
 fun bigInt(number: Int): BigInt = BigInt.valueOf(number.toLong())
 
+val ZERO = bigInt(0)
+val ONE = bigInt(1)
+val TWO = bigInt(2)
+val FOUR = bigInt(4)
+
 fun Int.pow(exponent: Int): Long {
+    check(this >= 0) { "only accepts non-negative numbers" }
     var result : Long = 1
     for (i in 1..exponent) {
+        val old = result
         result *= this
+        if (result < old) throw IllegalArgumentException("$this ^ $exponent failed at exponent $i")
     }
     return result
 }
@@ -18,6 +26,37 @@ fun Int.isPrime(): Boolean {
         if (mod(div) == 0) return false
     }
     return true
+}
+
+fun Long.isPrime(): Boolean {
+    if (this < 2) return false
+    for (div: Long in 2..root()) {
+        if (mod(div) == 0L) return false
+    }
+    return true
+}
+
+fun BigInt.isPrime(): Boolean {
+    if (this < TWO) return false
+    for (div: BigInt in TWO..root()) {
+        if (mod(div) == ZERO) return false
+    }
+    return true
+}
+
+private operator fun ClosedRange<BigInt>.iterator(): Iterator<BigInt> {
+    return object : Iterator<BigInt> {
+        var current = start
+        override fun hasNext(): Boolean {
+           return current.compareTo(endInclusive) == -1
+
+        }
+
+        override fun next(): BigInt {
+            current = current.inc()
+            return current
+        }
+    }
 }
 
 fun Long.divisors(): List<Long> {
@@ -34,6 +73,8 @@ fun Long.divisors(): List<Long> {
 
 fun Int.root(): Int = sqrt(this.toDouble()).toInt()
 fun Long.root(): Long = sqrt(this.toDouble()).toLong()
+
+fun BigInt.root() : BigInt = sqrt()
 
 
 fun main() {
