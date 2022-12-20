@@ -74,13 +74,18 @@ fun Int.root(): Int = sqrt(this.toDouble()).toInt()
 fun Long.root(): Long = sqrt(this.toDouble()).toLong()
 fun BigInt.root(): BigInt = sqrt()
 
+/**
+ * We use the fact that
+ * n mod 2^p-1 = [ n mod 2^p + n/2^p ] moc 2^p-1
+ *
+ * https://en.wikipedia.org/wiki/Lucas%E2%80%93Lehmer_primality_test#Time_complexity
+ **/
+fun BigInt.modMersenne(exponent: Int): BigInt {
+    if (this.bitLength() <= exponent) return if (this == TWO.pow(exponent).minus(ONE)) ZERO else this
 
-fun BigInt.mod2pMin1(p: Int): BigInt {
-    if (this.bitLength() <= p) return if (this == TWO.pow(p).minus(ONE)) ZERO else this
-
-    val upper = this.shiftRight(p)
-    val lower = this.minus(upper.shiftLeft(p))
-    return lower.add(upper).mod2pMin1(p)
+    val upper = this.shiftRight(exponent) // n mod 2^p , the upper bits of the number (shifted right)
+    val lower = this.minus(upper.shiftLeft(exponent)) // lower bits, derived by subtracting the upper bits
+    return lower.add(upper).modMersenne(exponent)
 }
 
 fun main() {
@@ -103,7 +108,7 @@ fun main() {
     check(12L.divisors() == listOf<Long>(1, 12, 2, 6, 3, 4)) { "Factors of 12" }
     check(36L.divisors() == listOf<Long>(1, 36, 2, 18, 3, 12, 4, 9, 6)) { "Factors of 36" }
 
-    check(bigInt(916).mod2pMin1(5) == bigInt(17))
-    check(bigInt(31).mod2pMin1(5) == bigInt(0))
-    check(bigInt(23).mod2pMin1(5) == bigInt(23))
+    check(bigInt(916).modMersenne(5) == bigInt(17))
+    check(bigInt(31).modMersenne(5) == bigInt(0))
+    check(bigInt(23).modMersenne(5) == bigInt(23))
 }

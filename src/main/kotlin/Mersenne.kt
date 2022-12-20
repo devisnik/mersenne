@@ -15,7 +15,7 @@ fun main() {
 private fun lucasNumber(exponent: Int): BigInt {
     var lucas = FOUR
     for (i in 2 until exponent) {
-        lucas = (lucas.pow(2) - TWO).mod2pMin1(exponent)
+        lucas = (lucas.pow(2) - TWO).modMersenne(exponent)
     }
     return lucas
 }
