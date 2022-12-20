@@ -8,6 +8,12 @@ plugins {
 group = "org.example"
 version = "1.0-SNAPSHOT"
 
+kotlin {
+    jvmToolchain {
+        languageVersion.set(JavaLanguageVersion.of(17))
+    }
+}
+
 repositories {
     mavenCentral()
 }
@@ -22,7 +28,7 @@ tasks.test {
 }
 
 tasks.withType<KotlinCompile> {
-    kotlinOptions.jvmTarget = "1.8"
+    kotlinOptions.jvmTarget = JavaLanguageVersion.of(17).toString()
 }
 
 application {
