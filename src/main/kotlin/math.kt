@@ -12,7 +12,7 @@ val FOUR = bigInt(4)
 fun Int.pow(exponent: Int): Long {
     check(this >= 0) { "only accepts non-negative numbers" }
     check(exponent > 0) { "only accepts non-negative exponents" }
-    var result : Long = 1
+    var result: Long = 1
     for (i in 1..exponent) {
         val old = result
         result *= this
@@ -39,7 +39,8 @@ fun Long.isPrime(): Boolean {
 
 fun BigInt.isPrime(): Boolean {
     if (this < TWO) return false
-    for (div: BigInt in TWO..root()) {
+    val root = root()
+    for (div: BigInt in TWO..root) {
         if (mod(div) == ZERO) return false
     }
     return true
@@ -71,8 +72,16 @@ fun Long.divisors(): List<Long> {
 
 fun Int.root(): Int = sqrt(this.toDouble()).toInt()
 fun Long.root(): Long = sqrt(this.toDouble()).toLong()
-fun BigInt.root() : BigInt = sqrt()
+fun BigInt.root(): BigInt = sqrt()
 
+
+fun BigInt.mod2pMin1(p: Int): BigInt {
+    if (this.bitLength() <= p) return if (this == TWO.pow(p).minus(ONE)) ZERO else this
+
+    val upper = this.shiftRight(p)
+    val lower = this.minus(upper.shiftLeft(p))
+    return lower.add(upper).mod2pMin1(p)
+}
 
 fun main() {
     check(10.pow(3) == 1000L)
@@ -93,4 +102,8 @@ fun main() {
     check(16L.divisors() == listOf<Long>(1, 16, 2, 8, 4)) { "Factors of 16" }
     check(12L.divisors() == listOf<Long>(1, 12, 2, 6, 3, 4)) { "Factors of 12" }
     check(36L.divisors() == listOf<Long>(1, 36, 2, 18, 3, 12, 4, 9, 6)) { "Factors of 36" }
+
+    check(bigInt(916).mod2pMin1(5) == bigInt(17))
+    check(bigInt(31).mod2pMin1(5) == bigInt(0))
+    check(bigInt(23).mod2pMin1(5) == bigInt(23))
 }

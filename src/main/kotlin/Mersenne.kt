@@ -2,28 +2,62 @@ fun main() {
     test()
 
     work("mersenne") {
-        for (number in 2..20000) {
-            if (!number.isPrime()) continue
+        for (exponent in 2..100000) {
+            if (!exponent.isPrime()) continue
             schedule {
-                val candidate = TWO.pow(number) - ONE
-                if (lucasNumber(number - 1, candidate) == ZERO)
-                    println("2^$number - 1")
+                if (lucasNumber(exponent) == ZERO)
+                    println("2^$exponent - 1")
             }
         }
     }
 }
 
-private fun lucasNumber(index: Int, modulus: BigInt): BigInt {
-    if (index == 1) return FOUR
+private fun lucasNumber(exponent: Int): BigInt {
     var lucas = FOUR
-    for (i in 2..index) {
-        lucas = (lucas * lucas - TWO).mod(modulus)
+    for (i in 2 until exponent) {
+        lucas = (lucas.pow(2) - TWO).mod2pMin1(exponent)
     }
     return lucas
 }
 
 private fun test() {
-    check(lucasNumber(1, bigInt(10)) == bigInt(4)) { "lucasNumber 1" }
-    check(lucasNumber(2, bigInt(7)) == bigInt(0)) { "lucasNumber 2" }
-    check(lucasNumber(4, bigInt(13)) == bigInt(12)) { "lucasNumber 3" }
+    check(lucasNumber(2) == bigInt(4)) { "lucasNumber 1" }
+    check(lucasNumber(3) == bigInt(0)) { "lucasNumber 2" }
+    check(lucasNumber(4) == bigInt(14)) { "lucasNumber 3" }
 }
+
+
+/*
+
+Output with optimized modulus calculation (for mod 2^p-1): all exponents 2 to 100 000
+
+2^61 - 1
+2^3 - 1
+2^5 - 1
+2^13 - 1
+2^31 - 1
+2^89 - 1
+2^17 - 1
+2^7 - 1
+2^19 - 1
+2^127 - 1
+2^107 - 1
+2^521 - 1
+2^607 - 1
+2^1279 - 1
+2^2203 - 1
+2^2281 - 1
+2^3217 - 1
+2^4253 - 1
+2^4423 - 1
+2^9689 - 1
+2^9941 - 1
+2^11213 - 1
+2^19937 - 1
+2^21701 - 1
+2^23209 - 1
+2^44497 - 1
+2^86243 - 1
+mersenne took PT6H17M4.208S
+
+ */
