@@ -2,14 +2,33 @@ fun main() {
     test()
 
     work("mersenne") {
-        for (exponent in 2..100000) {
+        smallPrimes()
+        for (exponent in 3..100_000) {
             if (!exponent.isPrime()) continue
             schedule {
+                if (findFactor(exponent) != null)
+                    return@schedule
+
                 if (lucasNumber(exponent) == ZERO)
                     println("2^$exponent - 1")
             }
         }
     }
+}
+
+
+private fun findFactor(exponent: Int): Long? {
+    val doubleEx = exponent shl 1
+    var modulus = 1L
+    val maxFactor = 1L shl minOf(36, exponent.root())
+    for (i in 1L..maxFactor / doubleEx) {
+        modulus += doubleEx
+        val mod8 = modulus and 7
+        if (mod8 == 3L || mod8 == 5L) continue
+        if (modulus.hasSmallFactor()) continue
+        if (exponent.mersenneMod(modulus) == 0L) return modulus
+    }
+    return null
 }
 
 private fun lucasNumber(exponent: Int): BigInt {
@@ -21,9 +40,9 @@ private fun lucasNumber(exponent: Int): BigInt {
 }
 
 private fun test() {
-    check(lucasNumber(2) == bigInt(4)) { "lucasNumber 1" }
-    check(lucasNumber(3) == bigInt(0)) { "lucasNumber 2" }
-    check(lucasNumber(4) == bigInt(14)) { "lucasNumber 3" }
+    check(lucasNumber(2) == bigInt(4)) { "lucasNumber 2" }
+    check(lucasNumber(3) == bigInt(0)) { "2^3-1 is prime" }
+    check(lucasNumber(5) == bigInt(0)) { "2^5-1 is prime" }
 }
 
 
@@ -59,5 +78,36 @@ Output with optimized modulus calculation (for mod 2^p-1): all exponents 2 to 10
 2^44497 - 1
 2^86243 - 1
 mersenne took PT6H17M4.208S
+
+With trial factor finding:
+
+2^31 - 1
+2^5 - 1
+2^17 - 1
+2^7 - 1
+2^13 - 1
+2^19 - 1
+2^61 - 1
+2^3 - 1
+2^107 - 1
+2^127 - 1
+2^89 - 1
+2^607 - 1
+2^521 - 1
+2^1279 - 1
+2^2203 - 1
+2^2281 - 1
+2^3217 - 1
+2^4253 - 1
+2^4423 - 1
+2^9689 - 1
+2^9941 - 1
+2^11213 - 1
+2^19937 - 1
+2^21701 - 1
+2^23209 - 1
+2^44497 - 1
+2^86243 - 1
+mersenne took PT3H41.402S
 
  */

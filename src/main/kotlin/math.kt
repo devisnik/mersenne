@@ -80,13 +80,51 @@ fun BigInt.root(): BigInt = sqrt()
  *
  * https://en.wikipedia.org/wiki/Lucas%E2%80%93Lehmer_primality_test#Time_complexity
  **/
-fun BigInt.modMersenne(exponent: Int): BigInt {
+tailrec fun BigInt.modMersenne(exponent: Int): BigInt {
     if (this.bitLength() <= exponent) return if (this == TWO.pow(exponent).minus(ONE)) ZERO else this
 
     val upper = this.shiftRight(exponent) // n mod 2^p , the upper bits of the number (shifted right)
     val lower = this.minus(upper.shiftLeft(exponent)) // lower bits, derived by subtracting the upper bits
     return lower.add(upper).modMersenne(exponent)
 }
+
+fun Int.mersenneMod(modulus: Int) : Int {
+    var result = 1
+    for (i in 31 downTo 0) {
+        result = (result * result) % modulus
+        if (this and (1 shl i) != 0) result = (2 * result) % modulus
+    }
+    return (result - 1) % modulus
+}
+
+fun Int.mersenneMod(modulus: Long) : Long {
+    var result: Long = 1
+    for (i in 31 downTo 0) {
+        result = (result * result) % modulus
+        if (this and (1 shl i) != 0) result = (result shl 1) % modulus
+    }
+    return (result - 1) % modulus
+}
+
+fun Long.hasSmallFactor(): Boolean {
+    val primes = smallPrimes()
+    for (prime in primes) {
+        if (this % prime == 0L) return true
+    }
+    return false
+}
+
+private lateinit var _smallPrimes: ArrayList<Int>
+fun smallPrimes(): List<Int> {
+    if (::_smallPrimes.isInitialized.not()) {
+        _smallPrimes = ArrayList(128)
+        for (number in 3..500 step 2) {
+            if (number.isPrime()) _smallPrimes.add(number)
+        }
+    }
+    return _smallPrimes
+}
+
 
 fun main() {
     check(10.pow(3) == 1000L)
@@ -111,4 +149,11 @@ fun main() {
     check(bigInt(916).modMersenne(5) == bigInt(17))
     check(bigInt(31).modMersenne(5) == bigInt(0))
     check(bigInt(23).modMersenne(5) == bigInt(23))
+
+    check(5.mersenneMod(5) == 1)
+    check(7.mersenneMod(5) == 2)
+    check(11.mersenneMod(23) == 0) // 2^11 - 1 = 23 * 89
+    check(11.mersenneMod(89) == 0) // 2^11 - 1 = 23 * 89
+    check(23.mersenneMod(47) == 0) // 2^23 - 1 is divisible by 47
+    check(29.mersenneMod(233) == 0) // 2^29 - 1 is divisible by 233
 }
