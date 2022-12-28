@@ -3,46 +3,47 @@ fun main() {
 
     work("mersenne") {
         smallPrimes()
-        for (exponent in 3..100_000) {
+        for (exponent in 3..10_000) {
             if (!exponent.isPrime()) continue
             schedule {
-                if (findFactor(exponent) != null)
-                    return@schedule
+                val number = Mersenne(exponent)
+//                if (findFactor(number) != null)
+//                    return@schedule
 
-                if (lucasNumber(exponent) == ZERO)
-                    println("2^$exponent - 1")
+                if (lucasNumber(number) == ZERO)
+                    println(number)
             }
         }
     }
 }
 
 
-private fun findFactor(exponent: Int): Long? {
-    val doubleEx = exponent shl 1
+private fun findFactor(number: Mersenne): Long? {
+    val doubleEx = number.exponent shl 1
     var modulus = 1L
-    val maxFactor = 1L shl minOf(36, exponent.root())
+    val maxFactor = 1L shl minOf(36, number.exponent.root())
     for (i in 1L..maxFactor / doubleEx) {
         modulus += doubleEx
         val mod8 = modulus and 7
         if (mod8 == 3L || mod8 == 5L) continue
         if (modulus.hasSmallFactor()) continue
-        if (exponent.mersenneMod(modulus) == 0L) return modulus
+        if (number.mod(modulus) == 0L) return modulus
     }
     return null
 }
 
-private fun lucasNumber(exponent: Int): BigInt {
+private fun lucasNumber(number: Mersenne): BigInt {
     var lucas = FOUR
-    for (i in 2 until exponent) {
-        lucas = (lucas.pow(2) - TWO).modMersenne(exponent)
+    for (i in 2 until number.exponent) {
+        lucas = (lucas.pow(2) - TWO).mod(number)
     }
     return lucas
 }
 
 private fun test() {
-    check(lucasNumber(2) == bigInt(4)) { "lucasNumber 2" }
-    check(lucasNumber(3) == bigInt(0)) { "2^3-1 is prime" }
-    check(lucasNumber(5) == bigInt(0)) { "2^5-1 is prime" }
+    check(lucasNumber(Mersenne(2)) == bigInt(4)) { "lucasNumber 2" }
+    check(lucasNumber(Mersenne(3)) == bigInt(0)) { "2^3-1 is prime" }
+    check(lucasNumber(Mersenne(5)) == bigInt(0)) { "2^5-1 is prime" }
 }
 
 

@@ -9,6 +9,13 @@ val ONE = bigInt(1)
 val TWO = bigInt(2)
 val FOUR = bigInt(4)
 
+@JvmInline
+value class Mersenne(val exponent: Int) {
+    override fun toString(): String = "2^$exponent - 1"
+
+    fun bigInt() : BigInt = TWO.pow(exponent) - ONE
+}
+
 fun Int.pow(exponent: Int): Long {
     check(this >= 0) { "only accepts non-negative numbers" }
     check(exponent > 0) { "only accepts non-negative exponents" }
@@ -80,28 +87,28 @@ fun BigInt.root(): BigInt = sqrt()
  *
  * https://en.wikipedia.org/wiki/Lucas%E2%80%93Lehmer_primality_test#Time_complexity
  **/
-tailrec fun BigInt.modMersenne(exponent: Int): BigInt {
-    if (this.bitLength() <= exponent) return if (this == TWO.pow(exponent).minus(ONE)) ZERO else this
+tailrec fun BigInt.mod(number: Mersenne): BigInt {
+    if (this.bitLength() <= number.exponent) return if (this == number.bigInt()) ZERO else this
 
-    val upper = this.shiftRight(exponent) // n mod 2^p , the upper bits of the number (shifted right)
-    val lower = this.minus(upper.shiftLeft(exponent)) // lower bits, derived by subtracting the upper bits
-    return lower.add(upper).modMersenne(exponent)
+    val upper = this.shiftRight(number.exponent) // n mod 2^p , the upper bits of the number (shifted right)
+    val lower = this.minus(upper.shiftLeft(number.exponent)) // lower bits, derived by subtracting the upper bits
+    return lower.add(upper).mod(number)
 }
 
-fun Int.mersenneMod(modulus: Int) : Int {
+fun Mersenne.mod(modulus: Int) : Int {
     var result = 1
     for (i in 31 downTo 0) {
         result = (result * result) % modulus
-        if (this and (1 shl i) != 0) result = (2 * result) % modulus
+        if (exponent and (1 shl i) != 0) result = (2 * result) % modulus
     }
     return (result - 1) % modulus
 }
 
-fun Int.mersenneMod(modulus: Long) : Long {
+fun Mersenne.mod(modulus: Long) : Long {
     var result: Long = 1
     for (i in 31 downTo 0) {
         result = (result * result) % modulus
-        if (this and (1 shl i) != 0) result = (result shl 1) % modulus
+        if (exponent and (1 shl i) != 0) result = (result shl 1) % modulus
     }
     return (result - 1) % modulus
 }
@@ -146,14 +153,14 @@ fun main() {
     check(12L.divisors() == listOf<Long>(1, 12, 2, 6, 3, 4)) { "Factors of 12" }
     check(36L.divisors() == listOf<Long>(1, 36, 2, 18, 3, 12, 4, 9, 6)) { "Factors of 36" }
 
-    check(bigInt(916).modMersenne(5) == bigInt(17))
-    check(bigInt(31).modMersenne(5) == bigInt(0))
-    check(bigInt(23).modMersenne(5) == bigInt(23))
+    check(bigInt(916).mod(Mersenne(5)) == bigInt(17))
+    check(bigInt(31).mod(Mersenne(5)) == bigInt(0))
+    check(bigInt(23).mod(Mersenne(5)) == bigInt(23))
 
-    check(5.mersenneMod(5) == 1)
-    check(7.mersenneMod(5) == 2)
-    check(11.mersenneMod(23) == 0) // 2^11 - 1 = 23 * 89
-    check(11.mersenneMod(89) == 0) // 2^11 - 1 = 23 * 89
-    check(23.mersenneMod(47) == 0) // 2^23 - 1 is divisible by 47
-    check(29.mersenneMod(233) == 0) // 2^29 - 1 is divisible by 233
+    check(5.mod(5) == 1)
+    check(7.mod(5) == 2)
+    check(11.mod(23) == 0) // 2^11 - 1 = 23 * 89
+    check(11.mod(89) == 0) // 2^11 - 1 = 23 * 89
+    check(23.mod(47) == 0) // 2^23 - 1 is divisible by 47
+    check(29.mod(233) == 0) // 2^29 - 1 is divisible by 233
 }
