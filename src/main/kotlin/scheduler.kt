@@ -1,8 +1,15 @@
 import kotlinx.coroutines.*
-import java.time.Duration
+import kotlin.time.ExperimentalTime
+import kotlin.time.TimeSource
 
 interface Scheduler {
     fun schedule(job: () -> Unit)
+}
+
+private class SyncScheduler : Scheduler {
+    override fun schedule(job: () -> Unit) {
+        job()
+    }
 }
 
 private class CoroutineScheduler(val scope: CoroutineScope) : Scheduler {
@@ -16,11 +23,19 @@ private class CoroutineScheduler(val scope: CoroutineScope) : Scheduler {
     }
 }
 
+@OptIn(ExperimentalTime::class)
 fun work(name: String, block: Scheduler.() -> Unit) = runBlocking {
-    val start = System.currentTimeMillis()
+    val start = TimeSource.Monotonic.markNow()
     with(CoroutineScheduler(this)) {
         block(this)
         awaitAll()
     }
-    println("$name took ${Duration.ofMillis(System.currentTimeMillis() - start)}")
+    println("$name took ${start.elapsedNow()}")
+}
+
+@OptIn(ExperimentalTime::class)
+fun syncWork(name: String, block: Scheduler.() -> Unit) {
+    val start = TimeSource.Monotonic.markNow()
+    block(SyncScheduler())
+    println("$name took ${start.elapsedNow()}")
 }
