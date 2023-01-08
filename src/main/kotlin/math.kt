@@ -117,9 +117,9 @@ fun BigInt.powMod(exponent: Int, modulus: Mersenne) : BigInt {
 
 fun Mersenne.mod(modulus: Long): Long {
     var result: Long = 1
-    for (i in 63 downTo 0) {
+    for (i in 31 downTo 0) {
         result = (result * result) % modulus
-        if (exponent.toLong() and (1L shl i) != 0L) result = (result shl 1) % modulus
+        if ((exponent and (1 shl i)) != 0) result = (result shl 1) % modulus
     }
     return (result - 1) % modulus
 }
