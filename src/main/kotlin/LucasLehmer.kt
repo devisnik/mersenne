@@ -1,78 +1,80 @@
-import java.util.concurrent.TimeUnit.MILLISECONDS
-import java.util.concurrent.TimeUnit.SECONDS
+@file:OptIn(ExperimentalTime::class)
+
 import kotlin.math.ln
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.ExperimentalTime
+import kotlin.time.TimeSource
 
 fun main() {
     test()
 
     work("mersenne") {
         smallPrimes()
-        var count = 0L
-        for (exponent in 2..100_000) {
+        for (exponent in 130_000..150_000) {
             if (!exponent.isPrime()) continue
             schedule {
+                val start = TimeSource.Monotonic.markNow()
                 val number = Mersenne(exponent)
+
                 val findFactor = findFactor(number)
                 if (findFactor != null) {
-                    println("$number has trial factor $findFactor")
+                    println("$number has trial factor $findFactor after ${start.elapsedNow()}")
                     return@schedule
                 }
 
-                val pollard = pollard(number, 10_000, (exponent / 25_000) * (exponent / 25_000))
+                val pollard = pollard(number, 15_000, ( (exponent / 50_000) * (exponent / 50_000)).seconds)
                 if (pollard != ONE) {
-                    println("$number has pollard factor $pollard")
+                    println("$number has pollard factor $pollard after ${start.elapsedNow()}")
                     return@schedule
                 }
-                count += 1
+                else
+                    println("$number fails pollard factor test after ${start.elapsedNow()}")
 
                 if (lucasNumber(number) == ZERO)
-                    println("$number is prime")
+                    println("$number is prime after ${start.elapsedNow()}")
                 else
-                    println("$number fails Lucas-Lehmer")
+                    println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
+
             }
         }
-        println("count= $count")
     }
 }
 
-private fun pollard(number: Mersenne, bound: Int, secs: Int = 30): BigInt {
-    val start = System.currentTimeMillis()
+private fun pollard(number: Mersenne, bound: Int, maxTime: Duration = 30.seconds): BigInt {
+    val start = TimeSource.Monotonic.markNow()
     val primes = primes(bound)
     val bigIntNumber = number.bigInt()
-    var e = bigInt(2 * number.exponent)
     var x = THREE.powMod(2 * number.exponent, number)
-    var count = 0
-    var lastGcd = System.currentTimeMillis()
+    var lastGcd = TimeSource.Monotonic.markNow()
     for (prime in primes) {
-        count += 1
         val exponent = (ln(bound.toDouble()) / ln(prime.toDouble())).toInt()
         for (i in 1..exponent) {
             x = x.powMod(prime, number)
         }
-        if (secondsSince(lastGcd) > secs / 12) {
-            lastGcd = System.currentTimeMillis()
+        if (lastGcd.elapsedNow() > maxTime / 12) {
+            lastGcd = TimeSource.Monotonic.markNow()
             val gcd = (x - ONE).gcd(bigIntNumber)
             if (gcd != ONE) return gcd
         }
-        if (secondsSince(start) > secs)
+        if (start.elapsedNow() > maxTime)
             break
     }
     return (x - ONE).gcd(bigIntNumber)
 }
 
-private fun secondsSince(timeStampMillis: Long) =
-    SECONDS.convert(System.currentTimeMillis() - timeStampMillis, MILLISECONDS)
-
 private fun findFactor(number: Mersenne): Long? {
-    val doubleEx = number.exponent shl 1
+    val doubleEx = number.exponent * 2
+    val doubleExMod8 = doubleEx % 8
     var modulus = 1L
-    val maxFactor = 1L shl minOf(33, number.exponent.root())
+    var mod8 = 1
+    val maxFactor = 1L shl minOf(38, number.exponent.root())
     for (i in 1L..maxFactor / doubleEx) {
         modulus += doubleEx
-        val mod8 = modulus and 7
-        if (mod8 == 3L || mod8 == 5L) continue
+        mod8 += doubleExMod8 % 8
+        if (mod8 == 3 || mod8 == 5) continue
         if (modulus.hasSmallFactor()) continue
-        if (number.mod(modulus) == 0L) return modulus
+        if (number % modulus == 0L) return modulus
     }
     return null
 }
@@ -80,7 +82,7 @@ private fun findFactor(number: Mersenne): Long? {
 private fun lucasNumber(number: Mersenne): BigInt {
     var lucas = FOUR
     for (i in 2 until number.exponent) {
-        lucas = (lucas.pow(2) - TWO).mod(number)
+        lucas = (lucas * lucas - TWO) % number
     }
     return lucas
 }
@@ -93,8 +95,8 @@ private fun test() {
     check(pollard(Mersenne(11), 1000) == bigInt(23))
     check(pollard(Mersenne(23), 1000) == bigInt(47))
 
-    println(TWO.pow(10039).minus(ONE).mod(bigInt(45613381103L)))
-    println(TWO.pow(200293).minus(ONE).mod(bigInt(11618195759L)))
+    check(Mersenne(70999).bigInt().mod(bigInt(2281197871L)).toLong() == Mersenne(70999) % 2281197871L)
+    check(Mersenne(52027).bigInt().mod(bigInt(4101808681L)).toLong() == Mersenne(52027) % 4101808681L)
 }
 
 
@@ -161,5 +163,88 @@ With trial factor finding:
 2^44497 - 1
 2^86243 - 1
 mersenne took PT3H41.402S
+
+
+Run Lucas-Lehmer test on every first prime in the range of 10_000 to gauge how long it takes:
+
+2^10007 - 1 fails Lucas-Lehmer after 789.981416ms
+2^20011 - 1 fails Lucas-Lehmer after 2.294820750s
+2^30011 - 1 fails Lucas-Lehmer after 4.957616166s
+2^40013 - 1 fails Lucas-Lehmer after 9.284548s
+2^50021 - 1 fails Lucas-Lehmer after 15.799793500s
+2^60029 - 1 fails Lucas-Lehmer after 24.524322875s
+2^70039 - 1 fails Lucas-Lehmer after 35.984707583s
+2^80039 - 1 fails Lucas-Lehmer after 48.797213s
+2^90053 - 1 fails Lucas-Lehmer after 1m 5.128600625s
+2^100057 - 1 fails Lucas-Lehmer after 1m 24.449691541s
+2^110059 - 1 fails Lucas-Lehmer after 1m 44.013905583s
+2^120067 - 1 fails Lucas-Lehmer after 2m 8.073441541s
+2^130069 - 1 fails Lucas-Lehmer after 2m 34.505431417s
+2^140069 - 1 fails Lucas-Lehmer after 3m 6.404659708s
+2^150077 - 1 fails Lucas-Lehmer after 3m 42.438195375s
+2^160079 - 1 fails Lucas-Lehmer after 4m 20.978013833s
+2^170081 - 1 fails Lucas-Lehmer after 5m 7.198424750s
+2^180097 - 1 fails Lucas-Lehmer after 5m 52.215389958s
+2^190097 - 1 fails Lucas-Lehmer after 6m 53.173150875s
+2^200117 - 1 fails Lucas-Lehmer after 7m 44.494910709s
+2^210127 - 1 fails Lucas-Lehmer after 8m 44.272082542s
+2^220141 - 1 fails Lucas-Lehmer after 9m 46.561774291s
+2^230143 - 1 fails Lucas-Lehmer after 10m 54.277682s
+2^240151 - 1 fails Lucas-Lehmer after 12m 10.320662500s
+2^250153 - 1 fails Lucas-Lehmer after 13m 23.539461584s
+2^260171 - 1 fails Lucas-Lehmer after 14m 47.678904250s
+2^270191 - 1 fails Lucas-Lehmer after 16m 14.381481833s
+2^280199 - 1 fails Lucas-Lehmer after 17m 47.026863417s
+2^290201 - 1 fails Lucas-Lehmer after 19m 23.074003500s
+2^300221 - 1 fails Lucas-Lehmer after 21m 2.167214250s
+2^310223 - 1 fails Lucas-Lehmer after 22m 55.948738833s
+2^320237 - 1 fails Lucas-Lehmer after 24m 44.342779041s
+2^330241 - 1 fails Lucas-Lehmer after 26m 4.312319375s
+2^340261 - 1 fails Lucas-Lehmer after 28m 10.807053959s
+2^350281 - 1 fails Lucas-Lehmer after 30m 11.873127458s
+2^360287 - 1 fails Lucas-Lehmer after 32m 30.569570041s
+2^370373 - 1 fails Lucas-Lehmer after 34m 36.442834292s
+2^380377 - 1 fails Lucas-Lehmer after 37m 3.435897542s
+2^390389 - 1 fails Lucas-Lehmer after 39m 13.829165708s
+2^400391 - 1 fails Lucas-Lehmer after 41m 51.231409125s
+2^410393 - 1 fails Lucas-Lehmer after 44m 28.912621458s
+2^420397 - 1 fails Lucas-Lehmer after 47m 18.012355625s
+2^430411 - 1 fails Lucas-Lehmer after 50m 6.251380667s
+2^440431 - 1 fails Lucas-Lehmer after 53m 1.484639916s
+2^450431 - 1 fails Lucas-Lehmer after 55m 51.511671042s
+2^460451 - 1 fails Lucas-Lehmer after 58m 57.818465625s
+2^470453 - 1 fails Lucas-Lehmer after 1h 2m 11.546724667s
+2^480461 - 1 fails Lucas-Lehmer after 1h 5m 22.849850417s
+2^490463 - 1 fails Lucas-Lehmer after 1h 9m 2.451445125s
+2^500471 - 1 fails Lucas-Lehmer after 1h 12m 36.239451500s
+2^510481 - 1 fails Lucas-Lehmer after 1h 16m 26.887406250s
+2^520529 - 1 fails Lucas-Lehmer after 1h 19m 59.628618667s
+2^530531 - 1 fails Lucas-Lehmer after 1h 24m 19.120429250s
+2^540539 - 1 fails Lucas-Lehmer after 1h 27m 52.937540500s
+2^550541 - 1 fails Lucas-Lehmer after 1h 32m 41.355901166s
+2^560543 - 1 fails Lucas-Lehmer after 1h 38m 59.120672291s
+2^570547 - 1 fails Lucas-Lehmer after 1h 43m 28.878585666s
+2^580549 - 1 fails Lucas-Lehmer after 1h 48m 13.681800042s
+2^590567 - 1 fails Lucas-Lehmer after 1h 52m 28.598256042s
+2^600569 - 1 fails Lucas-Lehmer after 1h 56m 55.870561958s
+2^610579 - 1 fails Lucas-Lehmer after 2h 1m 35.262600750s
+2^620579 - 1 fails Lucas-Lehmer after 2h 6m 30.910644416s
+2^630583 - 1 fails Lucas-Lehmer after 2h 12m 7.527484416s
+2^640583 - 1 fails Lucas-Lehmer after 2h 17m 45.399036791s
+2^650591 - 1 fails Lucas-Lehmer after 2h 22m 35.353755917s
+2^660593 - 1 fails Lucas-Lehmer after 2h 28m 9.122919416s
+2^670597 - 1 fails Lucas-Lehmer after 2h 33m 21.973973084s
+2^680597 - 1 fails Lucas-Lehmer after 2h 37m 40.976084083s
+2^690607 - 1 fails Lucas-Lehmer after 2h 44m 34.712745375s
+2^700627 - 1 fails Lucas-Lehmer after 2h 50m 31.163657667s
+2^710627 - 1 fails Lucas-Lehmer after 2h 55m 23.690902584s
+2^720653 - 1 fails Lucas-Lehmer after 3h 2m 20.130688s
+2^730663 - 1 fails Lucas-Lehmer after 3h 8m 33.640543583s
+2^740671 - 1 fails Lucas-Lehmer after 3h 13m 23.773567041s
+2^750679 - 1 fails Lucas-Lehmer after 3h 19m 55.805637583s
+2^760693 - 1 fails Lucas-Lehmer after 3h 27m 37.473277834s
+2^770741 - 1 fails Lucas-Lehmer after 3h 33m 55.240815875s
+2^780799 - 1 fails Lucas-Lehmer after 3h 41m 3.817009583s
+2^790817 - 1 fails Lucas-Lehmer after 3h 49m 9.762445500s
 
  */

@@ -89,39 +89,50 @@ fun BigInt.root(): BigInt = sqrt()
  *
  * https://en.wikipedia.org/wiki/Lucas%E2%80%93Lehmer_primality_test#Time_complexity
  **/
-tailrec fun BigInt.mod(number: Mersenne): BigInt {
+tailrec operator fun BigInt.rem(number: Mersenne): BigInt {
     if (this.bitLength() <= number.exponent) return if (this == number.bigInt()) ZERO else this
 
     val upper = this.shiftRight(number.exponent) // n mod 2^p , the upper bits of the number (shifted right)
     val lower = this.and(number.bigInt()) // lower bits, derived by subtracting the upper bits
-    return lower.add(upper).mod(number)
+    return lower.add(upper) % number
 }
 
-fun Mersenne.mod(modulus: Int): Int {
+/**
+ * We check the bits of the exponent from high to low and
+ * square for each bit. If the bit is set, we multiply by 2
+ * additionally.
+ */
+operator fun Mersenne.rem(modulus: Int): Int {
     var result = 1
-    for (i in 31 downTo 0) {
+    for (i in 30 downTo 0) {
         result = (result * result) % modulus
         if (exponent and (1 shl i) != 0) result = (2 * result) % modulus
     }
     return (result - 1) % modulus
 }
 
-fun BigInt.powMod(exponent: Int, modulus: Mersenne) : BigInt {
-    var result = ONE
-    for (i in 31 downTo 0) {
-        result = (result * result).mod(modulus)
-        if (exponent and (1 shl i) != 0) result = (this * result).mod(modulus)
-    }
-    return result
-}
-
-fun Mersenne.mod(modulus: Long): Long {
+operator fun Mersenne.rem(modulus: Long): Long {
     var result: Long = 1
-    for (i in 31 downTo 0) {
-        result = (result * result) % modulus
-        if ((exponent and (1 shl i)) != 0) result = (result shl 1) % modulus
+    val bigIntMod = bigInt(modulus)
+    for (i in 30 downTo 0) {
+        if (result > Integer.MAX_VALUE) {
+            val bigR = bigInt(result)
+            result = bigR.pow(2).mod(bigIntMod).toLong()
+        } else {
+            result = (result * result) % modulus
+        }
+        if ((exponent and (1 shl i)) != 0) result = (2 * result) % modulus
     }
     return (result - 1) % modulus
+}
+
+fun BigInt.powMod(exponent: Int, modulus: Mersenne): BigInt {
+    var result = ONE
+    for (i in 30 downTo 0) {
+        result = (result * result) % modulus
+        if (exponent and (1 shl i) != 0) result = (this * result) % modulus
+    }
+    return result
 }
 
 fun Long.hasSmallFactor(): Boolean {
@@ -172,21 +183,19 @@ fun main() {
     check(12L.divisors() == listOf<Long>(1, 12, 2, 6, 3, 4)) { "Factors of 12" }
     check(36L.divisors() == listOf<Long>(1, 36, 2, 18, 3, 12, 4, 9, 6)) { "Factors of 36" }
 
-    check(bigInt(916).mod(Mersenne(5)) == bigInt(17))
-    check(bigInt(31).mod(Mersenne(5)) == bigInt(0))
-    check(bigInt(23).mod(Mersenne(5)) == bigInt(23))
+    check(bigInt(916) % Mersenne(5) == bigInt(17))
+    check(bigInt(31) % Mersenne(5) == bigInt(0))
+    check(bigInt(23) % Mersenne(5) == bigInt(23))
 
-    check(Mersenne(5).mod(5) == 1)
-    check(Mersenne(7).mod(5) == 2)
-    check(Mersenne(11).mod(23) == 0) // 2^11 - 1 = 23 * 89
-    check(Mersenne(11).mod(89) == 0) // 2^11 - 1 = 23 * 89
-    check(Mersenne(23).mod(47) == 0) // 2^23 - 1 is divisible by 47
-    check(Mersenne(29).mod(233) == 0) // 2^29 - 1 is divisible by 233
+    check(Mersenne(5) % 5 == 1)
+    check(Mersenne(7) % 5 == 2)
+    check(Mersenne(11) % 23 == 0) // 2^11 - 1 = 23 * 89
+    check(Mersenne(11) % 89 == 0) // 2^11 - 1 = 23 * 89
+    check(Mersenne(23) % 47 == 0) // 2^23 - 1 is divisible by 47
+    check(Mersenne(29) % 233 == 0) // 2^29 - 1 is divisible by 233
 
-    println(bigInt(10).powMod(2, Mersenne(5)))
-    println(100 % 31)
+    check(bigInt(10).powMod(2, Mersenne(5)).toInt() == 100 % 31)
 
-    println(TWO.pow(110503).minus(ONE).mod(bigInt(141664847L)))
-    println(Mersenne(110503).mod(141664847L))
+    check(TWO.pow(110503).minus(ONE).mod(bigInt(141664847L)).toLong() == Mersenne(110503).rem(141664847L))
 
 }
