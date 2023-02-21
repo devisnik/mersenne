@@ -1,3 +1,7 @@
+/*
+https://en.wikipedia.org/wiki/Perfect_number
+ */
+
 fun main() {
     work("perfect") {
         val jobGroups = 100L

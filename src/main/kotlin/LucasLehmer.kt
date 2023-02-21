@@ -6,35 +6,42 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.ExperimentalTime
 import kotlin.time.TimeSource
 
+/*
+https://en.wikipedia.org/wiki/Mersenne_prime
+https://en.wikipedia.org/wiki/Lucas%E2%80%93Lehmer_primality_test
+https://www.mersenne.org/
+ */
 fun main() {
     test()
 
     work("mersenne") {
         smallPrimes()
-        for (exponent in 130_000..150_000) {
+        for (exponent in 2..100_000) {
             if (!exponent.isPrime()) continue
             schedule {
                 val start = TimeSource.Monotonic.markNow()
                 val number = Mersenne(exponent)
 
-                val findFactor = findFactor(number)
-                if (findFactor != null) {
-                    println("$number has trial factor $findFactor after ${start.elapsedNow()}")
-                    return@schedule
-                }
+//                if (exponent > 10_000) {
+//                    val findFactor = findFactor(number)
+//                    if (findFactor != null) {
+//                        println("$number has trial factor $findFactor after ${start.elapsedNow()}")
+//                        return@schedule
+//                    }
+//                }
 
-                val pollard = pollard(number, 15_000, ( (exponent / 50_000) * (exponent / 50_000)).seconds)
-                if (pollard != ONE) {
-                    println("$number has pollard factor $pollard after ${start.elapsedNow()}")
-                    return@schedule
-                }
-                else
-                    println("$number fails pollard factor test after ${start.elapsedNow()}")
+//                val pollard = pollard(number, 15_000, ( (exponent / 50_000) * (exponent / 50_000)).seconds)
+//                if (pollard != ONE) {
+//                    println("$number has pollard factor $pollard after ${start.elapsedNow()}")
+//                    return@schedule
+//                }
+//                else
+//                    println("$number fails pollard factor test after ${start.elapsedNow()}")
 
                 if (lucasNumber(number) == ZERO)
                     println("$number is prime after ${start.elapsedNow()}")
-                else
-                    println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
+//                else
+//                    println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
 
             }
         }
@@ -68,7 +75,7 @@ private fun findFactor(number: Mersenne): Long? {
     val doubleExMod8 = doubleEx % 8
     var modulus = 1L
     var mod8 = 1
-    val maxFactor = 1L shl minOf(38, number.exponent.root())
+    val maxFactor = 1L shl minOf(30, number.exponent.root())
     for (i in 1L..maxFactor / doubleEx) {
         modulus += doubleEx
         mod8 += doubleExMod8 % 8

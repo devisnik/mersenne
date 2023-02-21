@@ -55,6 +55,10 @@ fun BigInt.isPrime(): Boolean {
     return true
 }
 
+fun Mersenne.isPrime(): Boolean {
+    return this.bigInt().isProbablePrime(1)
+}
+
 private operator fun ClosedRange<BigInt>.iterator(): Iterator<BigInt> = object : Iterator<BigInt> {
     var current = start
 
