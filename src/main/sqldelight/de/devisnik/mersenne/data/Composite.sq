@@ -1,0 +1,20 @@
+CREATE TABLE composite (
+    exponent INTEGER NOT NULL, -- exponent p of the number 2^p -1
+    method TEXT NOT NULL, -- method that was used to find out about composite
+    factor TEXT -- any factor that was found (if any, can be null otherwise)
+);
+
+CREATE INDEX IF NOT EXISTS exponent ON composite(exponent);
+
+insert:
+INSERT INTO composite(exponent, method, factor)
+VALUES ?;
+
+selectAll:
+SELECT *
+FROM composite;
+
+contains:
+SELECT *
+FROM composite
+WHERE exponent=?;

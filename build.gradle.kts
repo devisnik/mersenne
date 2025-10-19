@@ -2,8 +2,23 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     kotlin("jvm") version "2.2.20"
+    id("app.cash.sqldelight") version "2.1.0"
     application
 }
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+sqldelight {
+    databases {
+        create("Mersenne") {
+            packageName.set("de.devisnik.mersenne.data")
+        }
+    }
+}
+
 
 group = "org.example"
 version = "1.0-SNAPSHOT"
@@ -14,12 +29,10 @@ version = "1.0-SNAPSHOT"
 //     }
 // }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
+    implementation("app.cash.sqldelight:sqlite-driver:2.1.0")
+
     testImplementation(kotlin("test"))
 }
 
