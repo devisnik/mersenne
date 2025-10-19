@@ -39,23 +39,23 @@ fun main() {
 
                 println("start computing $number")
 
-                if (exponent > 10_000) {
-                    val findFactor = findFactor(number)
-                    if (findFactor != null) {
-                        println("$number has trial factor $findFactor after ${start.elapsedNow()}")
-                        database.reportComposite(exponent, "trial-factor", findFactor.toString())
-                        return@schedule
-                    }
-                }
-
-//                val pollard = pollard(number, 15_000, maxTime = 60.seconds)
-//                if (pollard != ONE) {
-//                    println("$number has pollard factor $pollard after ${start.elapsedNow()}")
-//                    database.reportComposite(exponent, "pollard", pollard.toString())
-//                    return@schedule
+//                if (exponent > 10_000) {
+//                    val findFactor = findFactor(number)
+//                    if (findFactor != null) {
+//                        println("$number has trial factor $findFactor after ${start.elapsedNow()}")
+//                        database.reportComposite(exponent, "trial-factor", findFactor.toString())
+//                        return@schedule
+//                    }
 //                }
-//                else
-//                    println("$number fails pollard factor test after ${start.elapsedNow()}")
+
+                val pollard = pollard(number, 15_000, maxTime = 60.seconds)
+                if (pollard != ONE) {
+                    println("$number has pollard factor $pollard after ${start.elapsedNow()}")
+                    database.reportComposite(exponent, "pollard", pollard.toString())
+                    return@schedule
+                }
+                else
+                    println("$number fails pollard factor test after ${start.elapsedNow()}")
 
 //                if (lucasNumber(number) == ZERO) {
 //                    println("$number is prime after ${start.elapsedNow()}")

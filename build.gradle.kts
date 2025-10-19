@@ -15,6 +15,7 @@ sqldelight {
     databases {
         create("Mersenne") {
             packageName.set("de.devisnik.mersenne.data")
+             schemaOutputDirectory.set(file("src/main/sqldelight/databases"))
         }
     }
 }
