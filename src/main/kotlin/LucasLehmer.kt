@@ -1,5 +1,10 @@
 @file:OptIn(ExperimentalTime::class)
 
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import de.devisnik.mersenne.data.Composite
+import de.devisnik.mersenne.data.Prime
+import java.util.Properties
 import kotlin.math.ln
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -14,44 +19,69 @@ https://www.mersenne.org/
 fun main() {
     test()
 
-    work("mersenne") {
+    val driver: SqlDriver = JdbcSqliteDriver("jdbc:sqlite:mersenne.db", Properties(), de.devisnik.mersenne.data.Mersenne.Schema)
+
+    val database = de.devisnik.mersenne.data.Mersenne(driver)
+
+    work("mersenne", limitedParallelism = 16) {
         smallPrimes()
-        for (exponent in 2..100_000) {
+        val knownComposites = database.compositeQueries.selectAll().executeAsList().map { it.exponent.toInt() }
+        val knownPrimes = database.primeQueries.selectAll().executeAsList().map { it.toInt() }
+        for (exponent in 265_000..300_000) {
             if (!exponent.isPrime()) continue
+            if (knownComposites.contains(exponent)) continue
+            if (knownPrimes.contains(exponent)) continue
+//            println("scheduling computation for 2^$exponent -1")
             schedule {
+
                 val start = TimeSource.Monotonic.markNow()
                 val number = Mersenne(exponent)
 
-//                if (exponent > 10_000) {
-//                    val findFactor = findFactor(number)
-//                    if (findFactor != null) {
-//                        println("$number has trial factor $findFactor after ${start.elapsedNow()}")
-//                        return@schedule
-//                    }
-//                }
+                println("start computing $number")
 
-//                val pollard = pollard(number, 15_000, ( (exponent / 50_000) * (exponent / 50_000)).seconds)
+                if (exponent > 10_000) {
+                    val findFactor = findFactor(number)
+                    if (findFactor != null) {
+                        println("$number has trial factor $findFactor after ${start.elapsedNow()}")
+                        database.reportComposite(exponent, "trial-factor", findFactor.toString())
+                        return@schedule
+                    }
+                }
+
+//                val pollard = pollard(number, 15_000, maxTime = 60.seconds)
 //                if (pollard != ONE) {
 //                    println("$number has pollard factor $pollard after ${start.elapsedNow()}")
+//                    database.reportComposite(exponent, "pollard", pollard.toString())
 //                    return@schedule
 //                }
 //                else
 //                    println("$number fails pollard factor test after ${start.elapsedNow()}")
 
-                if (lucasNumber(number) == ZERO)
-                    println("$number is prime after ${start.elapsedNow()}")
-//                else
+//                if (lucasNumber(number) == ZERO) {
+//                    println("$number is prime after ${start.elapsedNow()}")
+//                    database.reportPrime(exponent)
+//                }
+//                else {
 //                    println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
-
+//                    database.reportComposite(exponent, "lucas-lehmer")
+//                }
             }
         }
     }
 }
 
+private fun de.devisnik.mersenne.data.Mersenne.reportComposite(exponent: Int, method: String, factor: String? = null) {
+    compositeQueries.insert(Composite(exponent.toLong(), method, factor))
+}
+
+private fun de.devisnik.mersenne.data.Mersenne.reportPrime(exponent: Int) {
+    primeQueries.insert(Prime(exponent.toLong()))
+}
+
 private fun pollard(number: Mersenne, bound: Int, maxTime: Duration = 30.seconds): BigInt {
     val start = TimeSource.Monotonic.markNow()
     val primes = primes(bound)
-    val bigIntNumber = number.bigInt()
+    val bigIntNumber = number.asBigInt
     var x = THREE.powMod(2 * number.exponent, number)
     var lastGcd = TimeSource.Monotonic.markNow()
     for (prime in primes) {
@@ -75,10 +105,12 @@ private fun findFactor(number: Mersenne): Long? {
     val doubleExMod8 = doubleEx % 8
     var modulus = 1L
     var mod8 = 1
-    val maxFactor = 1L shl minOf(30, number.exponent.root())
-    for (i in 1L..maxFactor / doubleEx) {
+    val maxFactor = 1L shl minOf(46, number.exponent.root())
+    val iterations = maxFactor / doubleEx
+
+    for (i in 1L..iterations) {
         modulus += doubleEx
-        mod8 += doubleExMod8 % 8
+        mod8 += doubleExMod8 and 7 // mod 8
         if (mod8 == 3 || mod8 == 5) continue
         if (modulus.hasSmallFactor()) continue
         if (number % modulus == 0L) return modulus
@@ -102,8 +134,8 @@ private fun test() {
     check(pollard(Mersenne(11), 1000) == bigInt(23))
     check(pollard(Mersenne(23), 1000) == bigInt(47))
 
-    check(Mersenne(70999).bigInt().mod(bigInt(2281197871L)).toLong() == Mersenne(70999) % 2281197871L)
-    check(Mersenne(52027).bigInt().mod(bigInt(4101808681L)).toLong() == Mersenne(52027) % 4101808681L)
+    check(Mersenne(70999).asBigInt.mod(bigInt(2281197871L)).toLong() == Mersenne(70999) % 2281197871L)
+    check(Mersenne(52027).asBigInt.mod(bigInt(4101808681L)).toLong() == Mersenne(52027) % 4101808681L)
 }
 
 

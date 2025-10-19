@@ -12,10 +12,13 @@ private class SyncScheduler : Scheduler {
     }
 }
 
-private class CoroutineScheduler(val scope: CoroutineScope) : Scheduler {
+private class CoroutineScheduler(val scope: CoroutineScope, limitedParallelism: Int) : Scheduler {
     val jobs = mutableListOf<Job>()
+
+    val dispatcher = Dispatchers.Default.limitedParallelism(limitedParallelism, "work scheduler")
+
     override fun schedule(job: () -> Unit) {
-        scope.launch(Dispatchers.Default) { job() }.also { jobs.add(it) }
+        scope.launch(dispatcher) { job() }.also { jobs.add(it) }
     }
 
     suspend fun awaitAll() {
@@ -24,9 +27,9 @@ private class CoroutineScheduler(val scope: CoroutineScope) : Scheduler {
 }
 
 @OptIn(ExperimentalTime::class)
-fun work(name: String, block: Scheduler.() -> Unit) = runBlocking {
+fun work(name: String, limitedParallelism: Int = 16, block: Scheduler.() -> Unit) = runBlocking {
     val start = TimeSource.Monotonic.markNow()
-    with(CoroutineScheduler(this)) {
+    with(CoroutineScheduler(this, limitedParallelism)) {
         block(this)
         awaitAll()
     }

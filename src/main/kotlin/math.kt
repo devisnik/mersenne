@@ -11,11 +11,11 @@ val TWO = bigInt(2)
 val THREE = bigInt(3)
 val FOUR = bigInt(4)
 
-@JvmInline
-value class Mersenne(val exponent: Int) {
-    override fun toString(): String = "2^$exponent - 1"
+class Mersenne(val exponent: Int) {
 
-    fun bigInt(): BigInt = TWO.pow(exponent) - ONE
+    val asBigInt = TWO.pow(exponent) - ONE
+
+    override fun toString(): String = "2^$exponent - 1"
 }
 
 fun Int.pow(exponent: Int): Long {
@@ -56,7 +56,7 @@ fun BigInt.isPrime(): Boolean {
 }
 
 fun Mersenne.isPrime(): Boolean {
-    return this.bigInt().isProbablePrime(1)
+    return this.asBigInt.isProbablePrime(1)
 }
 
 private operator fun ClosedRange<BigInt>.iterator(): Iterator<BigInt> = object : Iterator<BigInt> {
@@ -94,10 +94,10 @@ fun BigInt.root(): BigInt = sqrt()
  * https://en.wikipedia.org/wiki/Lucas%E2%80%93Lehmer_primality_test#Time_complexity
  **/
 tailrec operator fun BigInt.rem(number: Mersenne): BigInt {
-    if (this.bitLength() <= number.exponent) return if (this == number.bigInt()) ZERO else this
+    if (this.bitLength() <= number.exponent) return if (this == number.asBigInt) ZERO else this
 
     val upper = this.shiftRight(number.exponent) // n mod 2^p , the upper bits of the number (shifted right)
-    val lower = this.and(number.bigInt()) // lower bits, derived by subtracting the upper bits
+    val lower = this.and(number.asBigInt) // lower bits, derived by subtracting the upper bits
     return lower.add(upper) % number
 }
 
@@ -116,7 +116,7 @@ operator fun Mersenne.rem(modulus: Int): Int {
 }
 
 operator fun Mersenne.rem(modulus: Long): Long {
-    var result: Long = 1
+    var result: Long = 1L
     val bigIntMod = bigInt(modulus)
     for (i in 30 downTo 0) {
         if (result > Integer.MAX_VALUE) {
@@ -151,7 +151,7 @@ private lateinit var _smallPrimes: ArrayList<Int>
 fun smallPrimes(): List<Int> {
     if (::_smallPrimes.isInitialized.not()) {
         _smallPrimes = ArrayList(128)
-        for (number in 3..5000) {
+        for (number in 3..5_000) {
             if (number.isPrime()) _smallPrimes.add(number)
         }
     }
@@ -199,6 +199,8 @@ fun main() {
     check(Mersenne(29) % 233 == 0) // 2^29 - 1 is divisible by 233
 
     check(bigInt(10).powMod(2, Mersenne(5)).toInt() == 100 % 31)
+    check(bigInt(10).powMod(2, Mersenne(2)).toInt() == 100 % 3)
+    check(bigInt(10).powMod(1000, Mersenne(2)).toInt() == 1)
 
     check(TWO.pow(110503).minus(ONE).mod(bigInt(141664847L)).toLong() == Mersenne(110503).rem(141664847L))
 
