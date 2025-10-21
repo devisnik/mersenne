@@ -1,0 +1,17 @@
+CREATE TABLE trialFactoring(
+    exponent INTEGER NOT NULL,
+    maxPower INTEGER NOT NULL
+);
+
+insert:
+INSERT INTO trialFactoring(exponent, maxPower)
+VALUES ?;
+
+selectAll:
+SELECT *
+FROM trialFactoring;
+
+contains:
+SELECT *
+FROM trialFactoring
+WHERE exponent=?;

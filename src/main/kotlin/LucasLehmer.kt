@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import de.devisnik.mersenne.data.Composite
 import de.devisnik.mersenne.data.Prime
+import de.devisnik.mersenne.data.TrialFactoring
 import java.util.Properties
 import kotlin.math.ln
 import kotlin.time.Duration
@@ -19,15 +20,20 @@ https://www.mersenne.org/
 fun main() {
     test()
 
-    val driver: SqlDriver = JdbcSqliteDriver("jdbc:sqlite:mersenne.db", Properties(), de.devisnik.mersenne.data.Mersenne.Schema)
+    val driver: SqlDriver =
+        JdbcSqliteDriver("jdbc:sqlite:mersenne.db", Properties(), de.devisnik.mersenne.data.Mersenne.Schema)
 
     val database = de.devisnik.mersenne.data.Mersenne(driver)
 
-    work("mersenne", limitedParallelism = 16) {
+    val runFindFactor = false
+    val runPollard = false
+    val runLucasLehmer = true
+
+    work("mersenne", limitedParallelism = 6) {
         smallPrimes()
         val knownComposites = database.compositeQueries.selectAll().executeAsList().map { it.exponent.toInt() }
         val knownPrimes = database.primeQueries.selectAll().executeAsList().map { it.toInt() }
-        for (exponent in 265_000..300_000) {
+        for (exponent in 150_000..300_000) {
             if (!exponent.isPrime()) continue
             if (knownComposites.contains(exponent)) continue
             if (knownPrimes.contains(exponent)) continue
@@ -39,32 +45,40 @@ fun main() {
 
                 println("start computing $number")
 
-//                if (exponent > 10_000) {
-//                    val findFactor = findFactor(number)
-//                    if (findFactor != null) {
-//                        println("$number has trial factor $findFactor after ${start.elapsedNow()}")
-//                        database.reportComposite(exponent, "trial-factor", findFactor.toString())
-//                        return@schedule
-//                    }
-//                }
-
-                val pollard = pollard(number, 15_000, maxTime = 60.seconds)
-                if (pollard != ONE) {
-                    println("$number has pollard factor $pollard after ${start.elapsedNow()}")
-                    database.reportComposite(exponent, "pollard", pollard.toString())
-                    return@schedule
+                if (runFindFactor) {
+                    if (exponent > 10_000) {
+                        val maxPow2 = 46
+                        val factor = findFactor(number, (0..maxPow2))
+                        if (factor != null) {
+                            println("$number has trial factor $factor after ${start.elapsedNow()}")
+                            database.reportComposite(exponent, "trial-factor", factor.toString())
+                            return@schedule
+                        } else {
+                            println("$number fails trial-factor test after ${start.elapsedNow()}")
+                            database.reportFailedTrialFactoring(exponent, maxPow2)
+                        }
+                    }
                 }
-                else
-                    println("$number fails pollard factor test after ${start.elapsedNow()}")
 
-//                if (lucasNumber(number) == ZERO) {
-//                    println("$number is prime after ${start.elapsedNow()}")
-//                    database.reportPrime(exponent)
-//                }
-//                else {
-//                    println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
-//                    database.reportComposite(exponent, "lucas-lehmer")
-//                }
+                if (runPollard) {
+                    val pollard = pollard(number, 15_000, maxTime = 60.seconds)
+                    if (pollard != ONE) {
+                        println("$number has pollard factor $pollard after ${start.elapsedNow()}")
+                        database.reportComposite(exponent, "pollard", pollard.toString())
+                        return@schedule
+                    } else
+                        println("$number fails pollard factor test after ${start.elapsedNow()}")
+                }
+
+                if (runLucasLehmer) {
+                    if (lucasNumber(number) == ZERO) {
+                        println("$number is prime after ${start.elapsedNow()}")
+                        database.reportPrime(exponent)
+                    } else {
+                        println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
+                        database.reportComposite(exponent, "lucas-lehmer")
+                    }
+                }
             }
         }
     }
@@ -76,6 +90,10 @@ private fun de.devisnik.mersenne.data.Mersenne.reportComposite(exponent: Int, me
 
 private fun de.devisnik.mersenne.data.Mersenne.reportPrime(exponent: Int) {
     primeQueries.insert(Prime(exponent.toLong()))
+}
+
+private fun de.devisnik.mersenne.data.Mersenne.reportFailedTrialFactoring(exponent: Int, maxPow2: Int) {
+    trialFactoringQueries.insert(TrialFactoring(exponent = exponent.toLong(), maxPower = maxPow2.toLong()))
 }
 
 private fun pollard(number: Mersenne, bound: Int, maxTime: Duration = 30.seconds): BigInt {
@@ -100,20 +118,24 @@ private fun pollard(number: Mersenne, bound: Int, maxTime: Duration = 30.seconds
     return (x - ONE).gcd(bigIntNumber)
 }
 
-private fun findFactor(number: Mersenne): Long? {
-    val doubleEx = number.exponent * 2
-    val doubleExMod8 = doubleEx % 8
-    var modulus = 1L
-    var mod8 = 1
-    val maxFactor = 1L shl minOf(46, number.exponent.root())
-    val iterations = maxFactor / doubleEx
+// all factors of 2^p -1 are of the form 2*k*p +1
+private fun findFactor(number: Mersenne, pow2Range: ClosedRange<Int> = 0..46): Long? {
+    val twoTimesP = number.exponent * 2
+    val twoTimesPmod8 = twoTimesP % 8
+    val minFactor = 1L shl pow2Range.start
+    val maxFactor = 1L shl pow2Range.endInclusive
+    val iterations = maxFactor / twoTimesP
+    val firstIteration = minFactor / twoTimesP
 
-    for (i in 1L..iterations) {
-        modulus += doubleEx
-        mod8 += doubleExMod8 and 7 // mod 8
-        if (mod8 == 3 || mod8 == 5) continue
-        if (modulus.hasSmallFactor()) continue
-        if (number % modulus == 0L) return modulus
+    var candidate = firstIteration * twoTimesP + 1
+    var candidateMod8 = ((firstIteration * twoTimesPmod8 + 1) % 8).toInt()
+
+    for (k in (firstIteration+1) .. iterations) {
+        candidate += twoTimesP
+        candidateMod8 = (candidateMod8 + twoTimesPmod8) and 7 // mod 8
+        if (candidateMod8 == 3 || candidateMod8 == 5) continue
+        if (candidate.hasSmallFactor()) continue
+        if (number % candidate == 0L) return candidate
     }
     return null
 }
@@ -127,6 +149,8 @@ private fun lucasNumber(number: Mersenne): BigInt {
 }
 
 private fun test() {
+    check(findFactor(Mersenne(exponent = 11)) == 23L) { "findFactor for 2^11-1"}
+
     check(lucasNumber(Mersenne(2)) == bigInt(4)) { "lucasNumber 2" }
     check(lucasNumber(Mersenne(3)) == bigInt(0)) { "2^3-1 is prime" }
     check(lucasNumber(Mersenne(5)) == bigInt(0)) { "2^5-1 is prime" }

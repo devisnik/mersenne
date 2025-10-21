@@ -141,8 +141,9 @@ fun BigInt.powMod(exponent: Int, modulus: Mersenne): BigInt {
 
 fun Long.hasSmallFactor(): Boolean {
     val primes = smallPrimes()
+    val half = this // poor approx for sqrt(this), we expect "this" to be large numbers mostly, just guard for small here
     for (prime in primes) {
-        if (this % prime == 0L) return true
+        if (half < prime  && this % prime == 0L) return true
     }
     return false
 }
