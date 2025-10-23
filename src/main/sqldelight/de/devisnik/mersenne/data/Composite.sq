@@ -4,7 +4,7 @@ CREATE TABLE composite (
     factor TEXT -- any factor that was found (if any, can be null otherwise)
 );
 
-CREATE INDEX IF NOT EXISTS exponent ON composite(exponent);
+CREATE INDEX IF NOT EXISTS composite_exponent ON composite(exponent);
 
 insert:
 INSERT INTO composite(exponent, method, factor)

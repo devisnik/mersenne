@@ -3,6 +3,8 @@ CREATE TABLE trialFactoring(
     maxPower INTEGER NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS trialFactoring_exponent ON trialFactoring(exponent);
+
 insert:
 INSERT INTO trialFactoring(exponent, maxPower)
 VALUES ?;

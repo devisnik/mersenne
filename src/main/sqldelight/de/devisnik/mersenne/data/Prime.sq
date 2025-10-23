@@ -2,6 +2,8 @@ CREATE TABLE prime(
     exponent INTEGER NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS prime_exponent ON prime(exponent);
+
 insert:
 INSERT INTO prime(exponent)
 VALUES ?;

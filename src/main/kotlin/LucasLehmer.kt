@@ -25,15 +25,17 @@ fun main() {
 
     val database = de.devisnik.mersenne.data.Mersenne(driver)
 
-    val runFindFactor = false
+    val runFindFactor = true
     val runPollard = false
-    val runLucasLehmer = true
+    val runLucasLehmer = false
 
-    work("mersenne", limitedParallelism = 6) {
+    work("mersenne", limitedParallelism = 4) {
         smallPrimes()
         val knownComposites = database.compositeQueries.selectAll().executeAsList().map { it.exponent.toInt() }
         val knownPrimes = database.primeQueries.selectAll().executeAsList().map { it.toInt() }
-        for (exponent in 150_000..300_000) {
+        val trialedFactors = database.trialFactoringQueries.selectAll().executeAsList()
+
+        for (exponent in 400_000..500_000) {
             if (!exponent.isPrime()) continue
             if (knownComposites.contains(exponent)) continue
             if (knownPrimes.contains(exponent)) continue
@@ -45,10 +47,18 @@ fun main() {
 
                 println("start computing $number")
 
+
                 if (runFindFactor) {
+
+                    val trialedPow2 = trialedFactors
+                        .filter { f -> f.exponent.toInt() == exponent }
+                        .maxOfOrNull { f -> f.maxPower.toInt() }
+                        ?: 0
+
                     if (exponent > 10_000) {
-                        val maxPow2 = 46
-                        val factor = findFactor(number, (0..maxPow2))
+                        val maxPow2 = 47
+                        println("starting trial-factoring of $number in 2^$trialedPow2 .. 2^$maxPow2")
+                        val factor = findFactor(number, (trialedPow2..maxPow2))
                         if (factor != null) {
                             println("$number has trial factor $factor after ${start.elapsedNow()}")
                             database.reportComposite(exponent, "trial-factor", factor.toString())
