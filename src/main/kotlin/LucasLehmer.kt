@@ -162,6 +162,8 @@ private fun test() {
 
     check(Mersenne(70999).asBigInt.mod(bigInt(2281197871L)).toLong() == Mersenne(70999) % 2281197871L)
     check(Mersenne(52027).asBigInt.mod(bigInt(4101808681L)).toLong() == Mersenne(52027) % 4101808681L)
+
+    callPrivateBigIntegerSquare(bigInt(33))
 }
 
 

@@ -38,6 +38,19 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
+// Needed to access package local things in BigInteger per reflection
+// For running your main application code
+tasks.withType<JavaExec> {
+    // This adds the module-opening flag to the JVM arguments
+    jvmArgs("--add-opens", "java.base/java.math=ALL-UNNAMED")
+}
+
+// For running your tests (if the reflection is in your test code)
+tasks.withType<Test> {
+    // This adds the module-opening flag to the JVM arguments
+    jvmArgs("--add-opens", "java.base/java.math=ALL-UNNAMED")
+}
+
 tasks.test {
     useJUnitPlatform()
 }

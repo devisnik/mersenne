@@ -1,5 +1,10 @@
 import kotlin.math.sqrt
 
+import java.math.BigInteger
+import java.lang.reflect.Method
+import kotlin.math.exp
+
+
 typealias BigInt = java.math.BigInteger
 
 fun bigInt(number: Int): BigInt = BigInt.valueOf(number.toLong())
@@ -21,6 +26,7 @@ class Mersenne(val exponent: Int) {
 fun Int.pow(exponent: Int): Long {
     check(this >= 0) { "only accepts non-negative numbers" }
     check(exponent > 0) { "only accepts non-negative exponents" }
+    if (exponent == 1) return toLong()
     var result: Long = 1
     for (i in 1..exponent) {
         val old = result
@@ -131,8 +137,9 @@ operator fun Mersenne.rem(modulus: Long): Long {
 }
 
 fun BigInt.powMod(exponent: Int, modulus: Mersenne): BigInt {
+    val highestOneBit = 32 - exponent.countLeadingZeroBits()
     var result = ONE
-    for (i in 30 downTo 0) {
+    for (i in highestOneBit downTo 0) {
         result = (result * result) % modulus
         if (exponent and (1 shl i) != 0) result = (this * result) % modulus
     }
@@ -167,8 +174,64 @@ fun primes(upperBound: Int): List<Int> {
     return primes
 }
 
+fun callPrivateBigIntegerSquare(value: BigInteger): BigInteger {
+    try {
+        // 1. Get the Class object for BigInteger
+        val clazz: Class<BigInteger> = BigInteger::class.java
+
+        // 2. Get the Method object for the private 'square' method
+        //    The 'square' method takes no arguments (hence the empty Array)
+        val squareMethod: Method = clazz.getDeclaredMethod("square")
+
+        // 3. Make the private method accessible
+        //    This is the step that bypasses the access check
+        squareMethod.isAccessible = true
+
+        // 4. Invoke the method on the specific BigInteger instance
+        //    The first argument is the instance (receiver), the second is the array of arguments (which is empty)
+        val result = squareMethod.invoke(value) as BigInteger
+
+        // 5. Return the result
+        return result
+
+    } catch (e: Exception) {
+        // Handle any exceptions that occur during reflection (e.g., NoSuchMethodException, IllegalAccessException, InvocationTargetException)
+        println("Error calling private method: ${e.message}")
+        throw e
+    }
+}
+
+fun setUpPrivateBigIntegerSquare(): Method {
+        // 1. Get the Class object for BigInteger
+        val clazz: Class<BigInteger> = BigInteger::class.java
+
+        // 2. Get the Method object for the private 'square' method
+        //    The 'square' method takes no arguments (hence the empty Array)
+        val squareMethod: Method = clazz.getDeclaredMethod("square")
+
+        // 3. Make the private method accessible
+        //    This is the step that bypasses the access check
+        squareMethod.isAccessible = true
+
+        return squareMethod
+}
+
+val squarer = setUpPrivateBigIntegerSquare()
+
+fun BigInt.square() : BigInt = squarer.invoke(this) as BigInt
 
 fun main() {
+
+    val number = BigInteger.valueOf(123)
+    val squaredNumber = callPrivateBigIntegerSquare(number)
+
+    println("Original Number: $number")
+    println("Squared via Reflection: $squaredNumber")
+    println("Expected Value: ${number.multiply(number)}") // Public, safe way to calculate
+
+
+
+
     check(10.pow(3) == 1000L)
     check(2.pow(10) == 1024L)
 
