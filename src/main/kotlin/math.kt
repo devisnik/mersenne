@@ -9,6 +9,7 @@ typealias BigInt = java.math.BigInteger
 
 fun bigInt(number: Int): BigInt = BigInt.valueOf(number.toLong())
 fun bigInt(number: Long): BigInt = BigInt.valueOf(number)
+fun bigInt(number: String): BigInt = BigInt(number)
 
 val ZERO = bigInt(0)
 val ONE = bigInt(1)
@@ -166,13 +167,7 @@ fun smallPrimes(): List<Int> {
     return _smallPrimes
 }
 
-fun primes(upperBound: Int): List<Int> {
-    val primes = ArrayList<Int>(128)
-    for (number in 3..upperBound) {
-        if (number.isPrime()) primes.add(number)
-    }
-    return primes
-}
+fun primes(upperBound: Int): List<Int> = smallPrimes.within(2..upperBound)
 
 fun callPrivateBigIntegerSquare(value: BigInteger): BigInteger {
     try {
@@ -264,8 +259,14 @@ fun main() {
 
     check(bigInt(10).powMod(2, Mersenne(5)).toInt() == 100 % 31)
     check(bigInt(10).powMod(2, Mersenne(2)).toInt() == 100 % 3)
+    check(bigInt(10).powMod(1, Mersenne(2)).toInt() == 10 % 3)
     check(bigInt(10).powMod(1000, Mersenne(2)).toInt() == 1)
 
     check(TWO.pow(110503).minus(ONE).mod(bigInt(141664847L)).toLong() == Mersenne(110503).rem(141664847L))
 
+    val test = (bigInt("5371017330800425915000823958607") - ONE).div(TWO * bigInt(347437))
+    println(test)
+
+    // 2^389231 - 1 has pollard factor 7474218883218200127859744542151 after 3m 11.412346833s
+    check(Mersenne(389231).asBigInt.mod(bigInt("7474218883218200127859744542151")) == bigInt(0))
 }

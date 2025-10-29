@@ -1,0 +1,20 @@
+CREATE TABLE trialPollard(
+    exponent INTEGER NOT NULL,
+    bound1 INTEGER NOT NULL,
+    bound2 INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS trialPollard_exponent ON trialPollard(exponent);
+
+insert:
+INSERT INTO trialPollard(exponent, bound1, bound2)
+VALUES ?;
+
+selectAll:
+SELECT *
+FROM trialPollard;
+
+contains:
+SELECT *
+FROM trialPollard
+WHERE exponent=?;

@@ -1,3 +1,17 @@
+class SmallPrimes(private val limit: Int) {
+
+    private val primes = (2 .. limit)
+        .asSequence()
+        .filter { it.isPrime() }
+        .toList()
+
+    fun within(range: IntRange): List<Int> {
+        check(range.last <= limit)
+        return primes.filter { it in range }
+    }
+}
+
+
 /*
 https://en.wikipedia.org/wiki/Mersenne_prime
  */

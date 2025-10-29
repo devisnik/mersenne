@@ -5,6 +5,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import de.devisnik.mersenne.data.Composite
 import de.devisnik.mersenne.data.Prime
 import de.devisnik.mersenne.data.TrialFactoring
+import de.devisnik.mersenne.data.TrialPollard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.filter
@@ -20,20 +21,27 @@ https://en.wikipedia.org/wiki/Mersenne_prime
 https://en.wikipedia.org/wiki/Lucas%E2%80%93Lehmer_primality_test
 https://www.mersenne.org/
  */
+
+val smallPrimes = SmallPrimes(1_000_000)
+
 fun main() {
     test()
 
-    val driver: SqlDriver =
-        JdbcSqliteDriver("jdbc:sqlite:mersenne.db", Properties(), de.devisnik.mersenne.data.Mersenne.Schema)
+    val driver: SqlDriver = JdbcSqliteDriver(
+        url = "jdbc:sqlite:mersenne.db",
+        properties = Properties(),
+        schema = de.devisnik.mersenne.data.Mersenne.Schema,
+    )
 
     val database = de.devisnik.mersenne.data.Mersenne(driver)
     val knownComposites = database.compositeQueries.selectAll().executeAsList().map { it.exponent.toInt() }
     val knownPrimes = database.primeQueries.selectAll().executeAsList().map { it.toInt() }
     val trialedFactors = database.trialFactoringQueries.selectAll().executeAsList()
+    val trialedPollards = database.trialPollardQueries.selectAll().executeAsList()
 
     val runFindFactor = false
-    val runPollard = false
-    val runLucasLehmer = true
+    val runPollard = true
+    val runLucasLehmer = false
 
     smallPrimes()
 
@@ -41,14 +49,14 @@ fun main() {
         (200_000..500_000)
             .asFlow()
             .filter { n -> n.isPrime() }
-            .filter { n -> !knownPrimes.contains(n) }
-            .filter { n -> !knownComposites.contains(n) }
+            .filter { n -> knownPrimes.contains(n).not() }
+            .filter { n -> knownComposites.contains(n).not() }
             .collect { exponent ->
                 launch {
-                    val start = TimeSource.Monotonic.markNow()
                     val number = Mersenne(exponent)
-
                     println("start computing $number")
+
+                    val start = TimeSource.Monotonic.markNow()
 
                     if (runFindFactor) {
                         val maxPow2 = 48
@@ -71,13 +79,30 @@ fun main() {
                     }
 
                     if (runPollard) {
-                        val pollard = pollard(number, 100_000)
-                        if (pollard != ONE) {
-                            println("$number has pollard factor $pollard after ${start.elapsedNow()}")
-                            database.reportComposite(exponent, "pollard", pollard.toString())
+                        val bound1 = 20_000
+
+                        val testedBound = trialedPollards
+                            .filter { it.exponent.toInt() == exponent }
+                            .maxOfOrNull { it.bound1 }
+                            ?: 0
+
+                        if (testedBound >= bound1) {
+                            println("$number known to fail pollard with bound up to $testedBound")
                             return@launch
-                        } else
-                            println("$number fails pollard factor test after ${start.elapsedNow()}")
+                        }
+                        when (val pollard = pollard(number, bound1)) {
+                            number.asBigInt -> {
+                                println("$number: the chosen bound $bound1 is too large")
+                                return@launch
+                            }
+                            ONE -> println("$number fails pollard factor test after ${start.elapsedNow()}")
+                            else -> {
+                                println("$number has pollard factor $pollard after ${start.elapsedNow()}")
+                                database.reportComposite(exponent, "pollard", pollard.toString())
+                                return@launch
+                            }
+                        }
+                        database.reportFailedTrialPollard(exponent, bound1)
                     }
 
                     if (runLucasLehmer) {
@@ -104,6 +129,14 @@ private fun de.devisnik.mersenne.data.Mersenne.reportPrime(exponent: Int) {
 
 private fun de.devisnik.mersenne.data.Mersenne.reportFailedTrialFactoring(exponent: Int, maxPow2: Int) {
     trialFactoringQueries.insert(TrialFactoring(exponent = exponent.toLong(), maxPower = maxPow2.toLong()))
+}
+
+private fun de.devisnik.mersenne.data.Mersenne.reportFailedTrialPollard(
+    exponent: Int,
+    bound1: Int,
+    bound2: Int? = null
+) {
+    trialPollardQueries.insert(TrialPollard(exponent = exponent.toLong(), bound1.toLong(), bound2?.toLong()))
 }
 
 /**
@@ -157,8 +190,8 @@ private fun test() {
     check(lucasNumber(Mersenne(3)) == bigInt(0)) { "2^3-1 is prime" }
     check(lucasNumber(Mersenne(5)) == bigInt(0)) { "2^5-1 is prime" }
 
-    check(pollard(Mersenne(11), 1000) == bigInt(23))
-    check(pollard(Mersenne(23), 1000) == bigInt(47))
+    check(pollard(Mersenne(11), 3) == bigInt(23))
+    check(pollard(Mersenne(23), 5) == bigInt(47))
 
     check(Mersenne(70999).asBigInt.mod(bigInt(2281197871L)).toLong() == Mersenne(70999) % 2281197871L)
     check(Mersenne(52027).asBigInt.mod(bigInt(4101808681L)).toLong() == Mersenne(52027) % 4101808681L)
