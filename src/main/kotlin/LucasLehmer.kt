@@ -22,8 +22,6 @@ https://en.wikipedia.org/wiki/Lucas%E2%80%93Lehmer_primality_test
 https://www.mersenne.org/
  */
 
-val smallPrimes = SmallPrimes(1_000_000)
-
 fun main() {
     test()
 
@@ -42,8 +40,6 @@ fun main() {
     val runFindFactor = false
     val runPollard = true
     val runLucasLehmer = false
-
-    smallPrimes()
 
     runBlocking(Dispatchers.Default.limitedParallelism(10, "work scheduler")) {
         (200_000..500_000)

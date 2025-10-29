@@ -17,6 +17,8 @@ val TWO = bigInt(2)
 val THREE = bigInt(3)
 val FOUR = bigInt(4)
 
+private val smallPrimes = SmallPrimes(1_000_000)
+
 class Mersenne(val exponent: Int) {
 
     val asBigInt = TWO.pow(exponent) - ONE
@@ -147,24 +149,13 @@ fun BigInt.powMod(exponent: Int, modulus: Mersenne): BigInt {
     return result
 }
 
+private val candidates = smallPrimes.within(2..5_000)
 fun Long.hasSmallFactor(): Boolean {
-    val primes = smallPrimes()
     val half = this // poor approx for sqrt(this), we expect "this" to be large numbers mostly, just guard for small here
-    for (prime in primes) {
+    for (prime in candidates) {
         if (half < prime  && this % prime == 0L) return true
     }
     return false
-}
-
-private lateinit var _smallPrimes: ArrayList<Int>
-fun smallPrimes(): List<Int> {
-    if (::_smallPrimes.isInitialized.not()) {
-        _smallPrimes = ArrayList(128)
-        for (number in 3..5_000) {
-            if (number.isPrime()) _smallPrimes.add(number)
-        }
-    }
-    return _smallPrimes
 }
 
 fun primes(upperBound: Int): List<Int> = smallPrimes.within(2..upperBound)
