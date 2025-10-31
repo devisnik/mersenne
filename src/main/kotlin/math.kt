@@ -159,6 +159,7 @@ fun Long.hasSmallFactor(): Boolean {
 }
 
 fun primes(upperBound: Int): List<Int> = smallPrimes.within(2..upperBound)
+fun primes(range: IntRange): List<Int> = smallPrimes.within(range)
 
 fun callPrivateBigIntegerSquare(value: BigInteger): BigInteger {
     try {
@@ -260,4 +261,10 @@ fun main() {
 
     // 2^389231 - 1 has pollard factor 7474218883218200127859744542151 after 3m 11.412346833s
     check(Mersenne(389231).asBigInt.mod(bigInt("7474218883218200127859744542151")) == bigInt(0))
+
+    // 2^414107 - 1 has pollard factor 2716057609264708633 after 1m 36.260472542s
+    check(Mersenne(414107).asBigInt.mod(bigInt("2716057609264708633")) == bigInt(0))
+
+    // 2^484951 - 1 has pollard factor 8831524953840163488107207273250839 after 2m 58.926844417s
+    check(Mersenne(484951).asBigInt.mod(bigInt("8831524953840163488107207273250839")) == bigInt(0))
 }

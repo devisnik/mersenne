@@ -75,7 +75,8 @@ fun main() {
                     }
 
                     if (runPollard) {
-                        val bound1 = 20_000
+                        val bound1 = 5_000
+                        val bound2 = 150_000
 
                         val testedBound = trialedPollards
                             .filter { it.exponent.toInt() == exponent }
@@ -86,11 +87,12 @@ fun main() {
                             println("$number known to fail pollard with bound up to $testedBound")
                             return@launch
                         }
-                        when (val pollard = pollard(number, bound1)) {
+                        when (val pollard = pollard(number, bound1, bound2)) {
                             number.asBigInt -> {
                                 println("$number: the chosen bound $bound1 is too large")
                                 return@launch
                             }
+
                             ONE -> println("$number fails pollard factor test after ${start.elapsedNow()}")
                             else -> {
                                 println("$number has pollard factor $pollard after ${start.elapsedNow()}")
@@ -147,6 +149,43 @@ private fun pollard(number: Mersenne, bound: Int): BigInt {
         x = x.powMod(prime.pow(exponent).toInt(), number)
     }
     return (x - ONE).gcd(number.asBigInt)
+}
+
+private fun pollard(number: Mersenne, bound1: Int, bound2: Int): BigInt {
+    val primes = primes(bound1)
+    var x = THREE.powMod(2 * number.exponent, number)
+    val lnBound = ln(bound1.toDouble())
+    for (prime in primes) {
+        val exponent = (lnBound / ln(prime.toDouble())).toInt()
+        x = x.powMod(prime.pow(exponent).toInt(), number)
+    }
+    val gcd = (x - ONE).gcd(number.asBigInt)
+    if (gcd != ONE) return gcd
+
+    println("$number : starting Phase 2")
+    val largerPrimes = primes(bound1 + 1..bound2)
+    val primePairs = largerPrimes.dropLast(1).zip(largerPrimes.drop(1))
+    val maxDistance = primePairs.maxOfOrNull { p -> p.second - p.first } ?: 0
+
+    val aPow2 = (x * x) % number
+    val aPowers = buildMap(maxDistance / 2) {
+        var current = ONE
+        for (d in 2..maxDistance step 2) {
+            current = (current * aPow2) % number
+            put(d, current)
+        }
+    }
+
+    val xPowFirst = x.powMod(largerPrimes.first(), number)
+
+    var currentPower = xPowFirst
+    var product = xPowFirst - ONE
+    val distances = primePairs.map { p -> p.second - p.first }
+    for (dist in distances) {
+        currentPower = (currentPower * aPowers[dist]!!) % number
+        product = (product * (currentPower - ONE)) % number
+    }
+    return product.gcd(number.asBigInt)
 }
 
 // all factors of 2^p -1 are of the form 2*k*p +1
