@@ -1,8 +1,8 @@
+import it.unich.jgmp.MPZ
 import kotlin.math.sqrt
 
 import java.math.BigInteger
 import java.lang.reflect.Method
-import kotlin.math.exp
 
 
 typealias BigInt = java.math.BigInteger
@@ -110,6 +110,17 @@ tailrec operator fun BigInt.rem(number: Mersenne): BigInt {
     return lower.add(upper) % number
 }
 
+tailrec fun MPZ.remAssign(number: Mersenne, numberMPZ: MPZ, lower: MPZ, upper: MPZ): MPZ {
+    if (this < numberMPZ) return this
+    if (this == numberMPZ) return this.set(0)
+
+    upper.tdivq2ExpAssign(this, number.exponent.toLong()) // n mod 2^p , the upper bits of the number (shifted right)
+    lower.tdivr2ExpAssign(this, number.exponent.toLong()) // lower bits, derived by subtracting the upper bits
+    this.addAssign(lower, upper)
+    return this.remAssign(number, numberMPZ, lower, upper)
+}
+
+
 /**
  * We check the bits of the exponent from high to low and
  * square for each bit. If the bit is set, we multiply by 2
@@ -151,9 +162,10 @@ fun BigInt.powMod(exponent: Int, modulus: Mersenne): BigInt {
 
 private val candidates = smallPrimes.within(2..5_000)
 fun Long.hasSmallFactor(): Boolean {
-    val half = this // poor approx for sqrt(this), we expect "this" to be large numbers mostly, just guard for small here
+    val half =
+        this // poor approx for sqrt(this), we expect "this" to be large numbers mostly, just guard for small here
     for (prime in candidates) {
-        if (half < prime  && this % prime == 0L) return true
+        if (half < prime && this % prime == 0L) return true
     }
     return false
 }
@@ -189,23 +201,23 @@ fun callPrivateBigIntegerSquare(value: BigInteger): BigInteger {
 }
 
 fun setUpPrivateBigIntegerSquare(): Method {
-        // 1. Get the Class object for BigInteger
-        val clazz: Class<BigInteger> = BigInteger::class.java
+    // 1. Get the Class object for BigInteger
+    val clazz: Class<BigInteger> = BigInteger::class.java
 
-        // 2. Get the Method object for the private 'square' method
-        //    The 'square' method takes no arguments (hence the empty Array)
-        val squareMethod: Method = clazz.getDeclaredMethod("square")
+    // 2. Get the Method object for the private 'square' method
+    //    The 'square' method takes no arguments (hence the empty Array)
+    val squareMethod: Method = clazz.getDeclaredMethod("square")
 
-        // 3. Make the private method accessible
-        //    This is the step that bypasses the access check
-        squareMethod.isAccessible = true
+    // 3. Make the private method accessible
+    //    This is the step that bypasses the access check
+    squareMethod.isAccessible = true
 
-        return squareMethod
+    return squareMethod
 }
 
 val squarer = setUpPrivateBigIntegerSquare()
 
-fun BigInt.square() : BigInt = squarer.invoke(this) as BigInt
+fun BigInt.square(): BigInt = squarer.invoke(this) as BigInt
 
 fun main() {
 
@@ -215,8 +227,6 @@ fun main() {
     println("Original Number: $number")
     println("Squared via Reflection: $squaredNumber")
     println("Expected Value: ${number.multiply(number)}") // Public, safe way to calculate
-
-
 
 
     check(10.pow(3) == 1000L)

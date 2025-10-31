@@ -32,6 +32,7 @@ version = "1.0-SNAPSHOT"
 // }
 
 dependencies {
+    implementation("it.unich.jgmp:jgmp:1.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     implementation("app.cash.sqldelight:sqlite-driver:2.1.0")
 
@@ -61,4 +62,12 @@ tasks.test {
 
 application {
     mainClass.set("LucasLehmerKt")
+
+    // below line did not work on Mac
+    // needed to manually link the dylib to the jvm's lib folder after installing via brew
+    // sudo ln -s /opt/homebrew/Cellar/gmp/6.3.0/lib/libgmp.dylib /Users/vleck/.sdkman/candidates/java/21.0.8-jbr/bin/./libgmp.dylib
+    applicationDefaultJvmArgs = listOf(
+        "-Djava.library.path=/opt/homebrew/Cellar/gmp/6.3.0/lib/"
+    )
 }
+

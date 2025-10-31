@@ -6,6 +6,7 @@ import de.devisnik.mersenne.data.Composite
 import de.devisnik.mersenne.data.Prime
 import de.devisnik.mersenne.data.TrialFactoring
 import de.devisnik.mersenne.data.TrialPollard
+import it.unich.jgmp.MPZ
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.filter
@@ -25,6 +26,27 @@ https://www.mersenne.org/
 fun main() {
     test()
 
+//    println("0 conversion ${MPZ(0).toBigInt()}")
+//    println("0 conversion ${MPZ(1).toBigInt()}")
+//
+//    val rem = MPZ(300).remAssign(Mersenne(3), MPZ(2).powUiAssign(3).subUiAssign(1), MPZ(), MPZ())
+//    println("rem = $rem")
+//
+//    val mersenne = Mersenne(44497)
+//
+//    val startMeasure = TimeSource.Monotonic.markNow()
+//    val bigIntLucas = lucasNumber(mersenne)
+//    println(bigIntLucas)
+//    println(startMeasure.elapsedNow())
+//
+//    val gmpLucas = lucasNumberGmp(mersenne)
+//    println(gmpLucas)
+//
+//    check(bigIntLucas == gmpLucas)
+//    println(startMeasure.elapsedNow())
+//
+//    return
+
     val driver: SqlDriver = JdbcSqliteDriver(
         url = "jdbc:sqlite:mersenne.db",
         properties = Properties(),
@@ -38,19 +60,19 @@ fun main() {
     val trialedPollards = database.trialPollardQueries.selectAll().executeAsList()
 
     val runFindFactor = false
-    val runPollard = true
-    val runLucasLehmer = false
+    val runPollard = false
+    val runLucasLehmer = true
 
     runBlocking(Dispatchers.Default.limitedParallelism(10, "work scheduler")) {
-        (200_000..500_000)
+        (2_000..100_000)
             .asFlow()
             .filter { n -> n.isPrime() }
-            .filter { n -> knownPrimes.contains(n).not() }
-            .filter { n -> knownComposites.contains(n).not() }
+//            .filter { n -> knownPrimes.contains(n).not() }
+//            .filter { n -> knownComposites.contains(n).not() }
             .collect { exponent ->
                 launch {
                     val number = Mersenne(exponent)
-                    println("start computing $number")
+//                    println("start computing $number")
 
                     val start = TimeSource.Monotonic.markNow()
 
@@ -104,12 +126,12 @@ fun main() {
                     }
 
                     if (runLucasLehmer) {
-                        if (lucasNumber(number) == ZERO) {
+                        if (lucasNumberGmp(number) == ZERO) {
                             println("$number is prime after ${start.elapsedNow()}")
-                            database.reportPrime(exponent)
+//                            database.reportPrime(exponent)
                         } else {
-                            println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
-                            database.reportComposite(exponent, "lucas-lehmer")
+//                            println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
+//                            database.reportComposite(exponent, "lucas-lehmer")
                         }
                     }
                 }
@@ -218,6 +240,19 @@ private fun lucasNumber(number: Mersenne): BigInt {
     return lucas
 }
 
+private fun lucasNumberGmp(number: Mersenne): BigInt {
+    val nMPZ = MPZ(number.asBigInt)
+    val lucas = MPZ(FOUR)
+    val lower = MPZ()
+    val upper = MPZ()
+    for (i in 2 until number.exponent) {
+        lucas.mulAssign(lucas).subUiAssign(2).remAssign(number, nMPZ, lower, upper)
+    }
+    return lucas.toBigInt()
+}
+
+private fun MPZ.toBigInt() = if (this.isZero) ZERO else this.bigInteger
+
 private fun test() {
     check(findFactor(Mersenne(exponent = 11)) == 23L) { "findFactor for 2^11-1" }
 
@@ -232,6 +267,9 @@ private fun test() {
     check(Mersenne(52027).asBigInt.mod(bigInt(4101808681L)).toLong() == Mersenne(52027) % 4101808681L)
 
     callPrivateBigIntegerSquare(bigInt(33))
+
+    // 2^484951 - 1 has pollard factor 8831524953840163488107207273250839 after 2m 58.926844417s
+    check(MPZ(2).powUiAssign(484951).subUiAssign(1).mod(MPZ("8831524953840163488107207273250839")) == MPZ(0))
 }
 
 
