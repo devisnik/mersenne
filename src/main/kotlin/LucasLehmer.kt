@@ -6,6 +6,7 @@ import de.devisnik.mersenne.data.Composite
 import de.devisnik.mersenne.data.Prime
 import de.devisnik.mersenne.data.TrialFactoring
 import de.devisnik.mersenne.data.TrialPollard
+import it.unich.jgmp.AllocationMonitor
 import it.unich.jgmp.MPZ
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import java.util.Properties
 import kotlin.math.ln
+import kotlin.time.DurationUnit
 import kotlin.time.ExperimentalTime
 import kotlin.time.TimeSource
 
@@ -25,6 +27,23 @@ https://www.mersenne.org/
 
 fun main() {
     test()
+
+    // 2^414107 - 1 has pollard factor 2716057609264708633 after 1m 36.260472542s
+//    val mersenne = Mersenne(484951)
+//
+//    val startMeasure = TimeSource.Monotonic.markNow()
+//
+//    println("starting poll for $mersenne")
+//    val poll = pollard(mersenne, 5000, 100_000)
+//    println("poll = $poll after ${startMeasure.elapsedNow()}")
+//
+//    println("starting pollGmp for $mersenne")
+//    val pollgmp = pollardGmp(mersenne, 5000, 100_000)
+//    println("pollGmp = $pollgmp after ${startMeasure.elapsedNow()}")
+//
+//    check(poll == pollgmp)
+//
+//    return
 
 //    println("0 conversion ${MPZ(0).toBigInt()}")
 //    println("0 conversion ${MPZ(1).toBigInt()}")
@@ -63,16 +82,19 @@ fun main() {
     val runPollard = false
     val runLucasLehmer = true
 
-    runBlocking(Dispatchers.Default.limitedParallelism(10, "work scheduler")) {
-        (2_000..100_000)
+    AllocationMonitor.setDebugLevel(1)
+    AllocationMonitor.enable()
+
+    runBlocking(Dispatchers.Default.limitedParallelism(9, "work scheduler")) {
+        (300_000..500_000)
             .asFlow()
             .filter { n -> n.isPrime() }
-//            .filter { n -> knownPrimes.contains(n).not() }
-//            .filter { n -> knownComposites.contains(n).not() }
+            .filter { n -> knownPrimes.contains(n).not() }
+            .filter { n -> knownComposites.contains(n).not() }
             .collect { exponent ->
                 launch {
                     val number = Mersenne(exponent)
-//                    println("start computing $number")
+                    println("start computing $number")
 
                     val start = TimeSource.Monotonic.markNow()
 
@@ -97,19 +119,19 @@ fun main() {
                     }
 
                     if (runPollard) {
-                        val bound1 = 5_000
-                        val bound2 = 150_000
+                        val bound1 = 10_000
+                        val bound2 = 100_000
 
-                        val testedBound = trialedPollards
-                            .filter { it.exponent.toInt() == exponent }
-                            .maxOfOrNull { it.bound1 }
-                            ?: 0
-
-                        if (testedBound >= bound1) {
-                            println("$number known to fail pollard with bound up to $testedBound")
-                            return@launch
-                        }
-                        when (val pollard = pollard(number, bound1, bound2)) {
+//                        val testedBound = trialedPollards
+//                            .filter { it.exponent.toInt() == exponent }
+//                            .maxOfOrNull { it.bound1 }
+//                            ?: 0
+//
+//                        if (testedBound >= bound1) {
+//                            println("$number known to fail pollard with bound up to $testedBound")
+//                            return@launch
+//                        }
+                        when (val pollard = pollardGmp(number, bound1, bound2)) {
                             number.asBigInt -> {
                                 println("$number: the chosen bound $bound1 is too large")
                                 return@launch
@@ -127,11 +149,11 @@ fun main() {
 
                     if (runLucasLehmer) {
                         if (lucasNumberGmp(number) == ZERO) {
-                            println("$number is prime after ${start.elapsedNow()}")
-//                            database.reportPrime(exponent)
+                            println("$number is prime after ${start.elapsedNow().toString(DurationUnit.SECONDS, 1)}")
+                            database.reportPrime(exponent)
                         } else {
-//                            println("$number fails Lucas-Lehmer after ${start.elapsedNow()}")
-//                            database.reportComposite(exponent, "lucas-lehmer")
+                            println("$number fails Lucas-Lehmer after ${start.elapsedNow().toString(DurationUnit.SECONDS, 1)}")
+                            database.reportComposite(exponent, "lucas-lehmer-gmp")
                         }
                     }
                 }
@@ -208,6 +230,49 @@ private fun pollard(number: Mersenne, bound1: Int, bound2: Int): BigInt {
         product = (product * (currentPower - ONE)) % number
     }
     return product.gcd(number.asBigInt)
+}
+
+private fun pollardGmp(number: Mersenne, bound1: Int, bound2: Int): BigInt {
+    val primes = primes(bound1)
+    val x = MPZ(3)
+    val nMPZ = MPZ(number.asBigInt)
+    val upper = MPZ()
+    val lower = MPZ()
+    x.powModAssign(2 * number.exponent, number, nMPZ, lower, upper)
+    val lnBound = ln(bound1.toDouble())
+    for (prime in primes) {
+        val exponent = (lnBound / ln(prime.toDouble())).toInt()
+        x.powModAssign(prime.pow(exponent).toInt(), number, nMPZ, lower, upper)
+    }
+    val gcd = x.subUi(1).gcd(nMPZ)
+    val ONE = MPZ(1)
+    if (gcd != ONE) return gcd.toBigInt()
+
+    println("$number : starting Phase 2")
+    val largerPrimes = primes(bound1 + 1..bound2)
+    val primePairs = largerPrimes.dropLast(1).zip(largerPrimes.drop(1))
+    val maxDistance = primePairs.maxOfOrNull { p -> p.second - p.first } ?: 0
+
+    val aPow2 = x.mul(x).remAssign(number, nMPZ, lower, upper)
+    val aPowers = buildMap(maxDistance / 2) {
+        var current = MPZ(1)
+        for (d in 2..maxDistance step 2) {
+            current = current.mul(aPow2).remAssign(number, nMPZ, lower, upper)
+            put(d, current)
+        }
+    }
+
+    val xPowFirst = MPZ(x).powModAssign(largerPrimes.first(), number, nMPZ, lower, upper)
+
+    val currentPower = xPowFirst
+    val product =xPowFirst.subUi(1)
+
+    val distances = primePairs.map { p -> p.second - p.first }
+    for (dist in distances) {
+        currentPower.mulAssign(aPowers[dist]!!).remAssign(number, nMPZ, lower, upper)
+        product.mulAssign(currentPower.subUi(1)).remAssign(number, nMPZ, lower, upper)
+    }
+    return product.gcd(nMPZ).toBigInt()
 }
 
 // all factors of 2^p -1 are of the form 2*k*p +1

@@ -23,7 +23,7 @@ class Mersenne(val exponent: Int) {
 
     val asBigInt = TWO.pow(exponent) - ONE
 
-    override fun toString(): String = "2^$exponent - 1"
+    override fun toString(): String = "2^${exponent}-1"
 }
 
 fun Int.pow(exponent: Int): Long {
@@ -158,6 +158,16 @@ fun BigInt.powMod(exponent: Int, modulus: Mersenne): BigInt {
         if (exponent and (1 shl i) != 0) result = (this * result) % modulus
     }
     return result
+}
+
+fun MPZ.powModAssign(exponent: Int, modulus: Mersenne, mMPZ: MPZ, lower: MPZ, upper: MPZ): MPZ {
+    val highestOneBit = 32 - exponent.countLeadingZeroBits()
+    val result = MPZ(1)
+    for (i in highestOneBit downTo 0) {
+        result.mulAssign(result).remAssign(modulus, mMPZ, lower, upper)
+        if (exponent and (1 shl i) != 0) result.mulAssign(this).remAssign(modulus, mMPZ, lower, upper)
+    }
+    return this.set(result)
 }
 
 private val candidates = smallPrimes.within(2..5_000)
