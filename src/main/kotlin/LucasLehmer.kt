@@ -6,15 +6,14 @@ import de.devisnik.mersenne.data.Composite
 import de.devisnik.mersenne.data.Prime
 import de.devisnik.mersenne.data.TrialFactoring
 import de.devisnik.mersenne.data.TrialPollard
-import it.unich.jgmp.AllocationMonitor
 import it.unich.jgmp.MPZ
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import java.util.Properties
 import kotlin.math.ln
+import kotlin.time.Duration
 import kotlin.time.DurationUnit
 import kotlin.time.ExperimentalTime
 import kotlin.time.TimeSource
@@ -68,7 +67,7 @@ fun main() {
 
     val driver: SqlDriver = JdbcSqliteDriver(
         url = "jdbc:sqlite:mersenne.db",
-        properties = Properties(),
+        properties = java.util.Properties(),
         schema = de.devisnik.mersenne.data.Mersenne.Schema,
     )
 
@@ -82,8 +81,11 @@ fun main() {
     val runPollard = false
     val runLucasLehmer = true
 
-    AllocationMonitor.setDebugLevel(1)
-    AllocationMonitor.enable()
+//    if (runPollard) {
+//        // JGmp provides some memory management facilities, slows down execution though, so we try to avoid it
+//        AllocationMonitor.setDebugLevel(1)
+//        AllocationMonitor.enable()
+//    }
 
     runBlocking(Dispatchers.Default.limitedParallelism(9, "work scheduler")) {
         (300_000..500_000)
@@ -108,11 +110,11 @@ fun main() {
                             println("starting trial-factoring of $number in 2^$trialedPow2 .. 2^$maxPow2")
                             val factor = findFactor(number, (trialedPow2..maxPow2))
                             if (factor != null) {
-                                println(">>>>> $number has trial factor $factor after ${start.elapsedNow()}")
+                                println(">>>>> $number has trial factor $factor after ${start.elapsedNow().formatted()}")
                                 database.reportComposite(exponent, "trial-factor", factor.toString())
                                 return@launch
                             } else {
-                                println("$number fails trial-factoring after ${start.elapsedNow()}")
+                                println("$number fails trial-factoring after ${start.elapsedNow().formatted()}")
                                 database.reportFailedTrialFactoring(exponent, maxPow2)
                             }
                         }
@@ -120,7 +122,7 @@ fun main() {
 
                     if (runPollard) {
                         val bound1 = 10_000
-                        val bound2 = 100_000
+                        val bound2 = 500_000
 
 //                        val testedBound = trialedPollards
 //                            .filter { it.exponent.toInt() == exponent }
@@ -137,22 +139,22 @@ fun main() {
                                 return@launch
                             }
 
-                            ONE -> println("$number fails pollard factor test after ${start.elapsedNow()}")
+                            ONE -> println("$number fails pollard after ${start.elapsedNow().formatted()}")
                             else -> {
-                                println("$number has pollard factor $pollard after ${start.elapsedNow()}")
+                                println("$number has pollard factor $pollard after ${start.elapsedNow().formatted()}")
                                 database.reportComposite(exponent, "pollard", pollard.toString())
                                 return@launch
                             }
                         }
-                        database.reportFailedTrialPollard(exponent, bound1)
+                        database.reportFailedTrialPollard(exponent, bound1, bound2)
                     }
 
                     if (runLucasLehmer) {
                         if (lucasNumberGmp(number) == ZERO) {
-                            println("$number is prime after ${start.elapsedNow().toString(DurationUnit.SECONDS, 1)}")
+                            println("$number is prime after ${start.elapsedNow().formatted()}")
                             database.reportPrime(exponent)
                         } else {
-                            println("$number fails Lucas-Lehmer after ${start.elapsedNow().toString(DurationUnit.SECONDS, 1)}")
+                            println("$number fails Lucas-Lehmer after ${start.elapsedNow().formatted()}")
                             database.reportComposite(exponent, "lucas-lehmer-gmp")
                         }
                     }
@@ -160,6 +162,8 @@ fun main() {
             }
     }
 }
+
+private fun Duration.formatted() = toString(DurationUnit.SECONDS, 1)
 
 private fun de.devisnik.mersenne.data.Mersenne.reportComposite(exponent: Int, method: String, factor: String? = null) {
     compositeQueries.insert(Composite(exponent.toLong(), method, factor))
@@ -254,7 +258,7 @@ private fun pollardGmp(number: Mersenne, bound1: Int, bound2: Int): BigInt {
     val maxDistance = primePairs.maxOfOrNull { p -> p.second - p.first } ?: 0
 
     val aPow2 = x.mul(x).remAssign(number, nMPZ, lower, upper)
-    val aPowers = buildMap(maxDistance / 2) {
+    val aPowers = HashMap<Int, MPZ>(maxDistance / 2).apply {
         var current = MPZ(1)
         for (d in 2..maxDistance step 2) {
             current = current.mul(aPow2).remAssign(number, nMPZ, lower, upper)
@@ -262,16 +266,21 @@ private fun pollardGmp(number: Mersenne, bound1: Int, bound2: Int): BigInt {
         }
     }
 
-    val xPowFirst = MPZ(x).powModAssign(largerPrimes.first(), number, nMPZ, lower, upper)
-
-    val currentPower = xPowFirst
-    val product =xPowFirst.subUi(1)
-
+    val currentPower = MPZ(x).powModAssign(largerPrimes.first(), number, nMPZ, lower, upper)
+    val product = currentPower.subUi(1)
+    val factor = MPZ()
     val distances = primePairs.map { p -> p.second - p.first }
     for (dist in distances) {
         currentPower.mulAssign(aPowers[dist]!!).remAssign(number, nMPZ, lower, upper)
-        product.mulAssign(currentPower.subUi(1)).remAssign(number, nMPZ, lower, upper)
+        product.mulAssign(factor.subUiAssign(currentPower, 1)).remAssign(number, nMPZ, lower, upper)
     }
+
+    // clean up native side of powers map
+    // val powersArray = aPowers.map { it.value.native }.toTypedArray()
+    aPowers.clear()
+    // trying to de-allocate native memory, still leads to crash
+    //    LibGmp.mpz_clears(*powersArray)
+
     return product.gcd(nMPZ).toBigInt()
 }
 
@@ -339,6 +348,8 @@ private fun test() {
 
 
 /*
+
+All measure on Apple M1 Mac (not considering latest improvements and GMP usage.
 
 Output with optimized modulus calculation (for mod 2^p-1): all exponents 2 to 100 000
 
@@ -484,5 +495,4 @@ Run Lucas-Lehmer test on every first prime in the range of 10_000 to gauge how l
 2^770741 - 1 fails Lucas-Lehmer after 3h 33m 55.240815875s
 2^780799 - 1 fails Lucas-Lehmer after 3h 41m 3.817009583s
 2^790817 - 1 fails Lucas-Lehmer after 3h 49m 9.762445500s
-
  */

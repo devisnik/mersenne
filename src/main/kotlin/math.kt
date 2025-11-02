@@ -231,6 +231,9 @@ fun BigInt.square(): BigInt = squarer.invoke(this) as BigInt
 
 fun main() {
 
+    // converting native zero to bigInteger crashes
+    // println(MPZ(0).bigInteger)
+
     val number = BigInteger.valueOf(123)
     val squaredNumber = callPrivateBigIntegerSquare(number)
 
