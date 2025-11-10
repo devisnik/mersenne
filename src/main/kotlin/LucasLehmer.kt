@@ -27,6 +27,13 @@ https://www.mersenne.org/
 fun main() {
     test()
 
+//    val mersenne = Mersenne(512641)
+//    println("fac of findFactor: ${findFactor(Mersenne(512641), 0..47)}")
+//    println("fac of findFactorGmp: ${findFactorGmp(Mersenne(512641), 0..47)}")
+//    println("fac of findFactor: ${findFactor(Mersenne(512747), 0..47)}")
+//    println("fac of findFactorGmp: ${findFactorGmp(Mersenne(512747), 0..47)}")
+//    return
+
     // 2^414107 - 1 has pollard factor 2716057609264708633 after 1m 36.260472542s
 //    val mersenne = Mersenne(484951)
 //
@@ -78,8 +85,8 @@ fun main() {
     val trialedPollards = database.trialPollardQueries.selectAll().executeAsList()
 
     val runFindFactor = false
-    val runPollard = false
-    val runLucasLehmer = true
+    val runPollard = true
+    val runLucasLehmer = false
 
 //    if (runPollard) {
 //        // JGmp provides some memory management facilities, slows down execution though, so we try to avoid it
@@ -87,8 +94,8 @@ fun main() {
 //        AllocationMonitor.enable()
 //    }
 
-    runBlocking(Dispatchers.Default.limitedParallelism(9, "work scheduler")) {
-        (300_000..500_000)
+    runBlocking(Dispatchers.Default.limitedParallelism(5, "work scheduler")) {
+        (700_000..800_000)
             .asFlow()
             .filter { n -> n.isPrime() }
             .filter { n -> knownPrimes.contains(n).not() }
@@ -96,12 +103,12 @@ fun main() {
             .collect { exponent ->
                 launch {
                     val number = Mersenne(exponent)
-                    println("start computing $number")
+                    println("$number :  start computing")
 
                     val start = TimeSource.Monotonic.markNow()
 
                     if (runFindFactor) {
-                        val maxPow2 = 48
+                        val maxPow2 = 47
                         val trialedPow2 = trialedFactors
                             .filter { f -> f.exponent.toInt() == exponent }
                             .maxOfOrNull { f -> f.maxPower.toInt() }
@@ -121,18 +128,18 @@ fun main() {
                     }
 
                     if (runPollard) {
-                        val bound1 = 10_000
+                        val bound1 = 40_000
                         val bound2 = 500_000
 
-//                        val testedBound = trialedPollards
-//                            .filter { it.exponent.toInt() == exponent }
-//                            .maxOfOrNull { it.bound1 }
-//                            ?: 0
-//
-//                        if (testedBound >= bound1) {
-//                            println("$number known to fail pollard with bound up to $testedBound")
-//                            return@launch
-//                        }
+                        val testedBound = trialedPollards
+                            .filter { it.exponent.toInt() == exponent }
+                            .maxOfOrNull { it.bound1 }
+                            ?: 0
+
+                        if (testedBound >= bound1) {
+                            println("$number known to fail pollard with bound up to $testedBound")
+                            return@launch
+                        }
                         when (val pollard = pollardGmp(number, bound1, bound2)) {
                             number.asBigInt -> {
                                 println("$number: the chosen bound $bound1 is too large")
@@ -302,6 +309,31 @@ private fun findFactor(number: Mersenne, pow2Range: ClosedRange<Int> = 0..46): L
         if (candidateMod8 == 3 || candidateMod8 == 5) continue
         if (candidate.hasSmallFactor()) continue
         if (number % candidate == 0L) return candidate
+    }
+    return null
+}
+// all factors of 2^p -1 are of the form 2*k*p +1
+// Note: using GMP is slower than the regular one fully relying on BigInteger
+private fun findFactorGmp(number: Mersenne, pow2Range: ClosedRange<Int> = 0..46): Long? {
+    val nMPZ = MPZ(number.asBigInt)
+    val twoTimesP = number.exponent * 2
+    val twoTimesPmod8 = twoTimesP % 8
+    val minFactor = 1L shl pow2Range.start
+    val maxFactor = 1L shl pow2Range.endInclusive
+    val iterations = maxFactor / twoTimesP
+    val firstIteration = minFactor / twoTimesP
+
+    var candidate = firstIteration * twoTimesP + 1
+    var candidateMod8 = ((firstIteration * twoTimesPmod8 + 1) % 8).toInt()
+
+//    val buffer = MPZ()
+    for (k in (firstIteration + 1)..iterations) {
+        candidate += twoTimesP
+        candidateMod8 = (candidateMod8 + twoTimesPmod8) and 7 // mod 8
+        if (candidateMod8 == 3 || candidateMod8 == 5) continue
+        if (candidate.hasSmallFactor()) continue
+        if (nMPZ.modUi(candidate) == 0L) return candidate
+//        if (remGmp(number, candidate, buffer) == 0L) return candidate  --> slow
     }
     return null
 }

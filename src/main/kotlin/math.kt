@@ -138,14 +138,30 @@ operator fun Mersenne.rem(modulus: Int): Int {
 operator fun Mersenne.rem(modulus: Long): Long {
     var result: Long = 1L
     val bigIntMod = bigInt(modulus)
-    for (i in 30 downTo 0) {
+    val highestOneBit = 32 - exponent.countLeadingZeroBits()
+    for (i in highestOneBit downTo 0) {
         if (result > Integer.MAX_VALUE) {
             val bigR = bigInt(result)
             result = bigR.pow(2).mod(bigIntMod).toLong()
         } else {
             result = (result * result) % modulus
         }
-        if ((exponent and (1 shl i)) != 0) result = (2 * result) % modulus
+        if ((exponent and (1 shl i)) != 0) result = (result shl 1) % modulus
+    }
+    return (result - 1) % modulus
+}
+
+fun remGmp(number: Mersenne, modulus: Long, buffer: MPZ): Long {
+    var result: Long = 1L
+    val bigR = buffer
+    for (i in 30 downTo 0) {
+        if (result > Integer.MAX_VALUE) {
+            bigR.set(result)
+            result = bigR.powUiAssign(2).modUi(modulus)
+        } else {
+            result = (result * result) % modulus
+        }
+        if ((number.exponent and (1 shl i)) != 0) result = (2 * result) % modulus
     }
     return (result - 1) % modulus
 }
@@ -290,4 +306,19 @@ fun main() {
 
     // 2^484951 - 1 has pollard factor 8831524953840163488107207273250839 after 2m 58.926844417s
     check(Mersenne(484951).asBigInt.mod(bigInt("8831524953840163488107207273250839")) == bigInt(0))
+
+    // 2^500587-1 has pollard factor 137888466395315936990635613921119 after 15.2s
+    // 2^501463-1 has pollard factor 72781584861445177938183100013999 after 42.1s
+    // 2^503407-1 has pollard factor 161801248231177097904042856480702159087 after 105.6s
+    // 2^512821-1 has pollard factor 5518304881796044612179724264585129 after 111.9s
+    // 2^586073-1 has pollard factor 35599230858147660622427631686502199 after 120.1s
+    // 2^591161-1 has pollard factor 200742386581706383861079655297179519 after 125.0s
+    // 2^596803-1 has pollard factor 3217656714500133388220140596938325764641 after 122.6s
+    // 2^558091-1 has pollard factor 2167511479095171228050464958607924206647066840463 after 40.8s
+    // 2^532537-1 has pollard factor 7648201704149000093583556061298494083441 after 116.8s
+    // 2^632327-1 has pollard factor 1135940486433790748674939552378583 after 142.4s
+    // 2^638023-1 has pollard factor 435053186380352304658122740782592239 after 73.3s
+    // 2^667691-1 has pollard factor 525641487935049882481202864180001916788197358287 after 160.5s
+    // 2^672317-1 has pollard factor 1041007090645087812048937583382031203247 after 148.2s
+    // 2^683453-1 has pollard factor 1715406527677984449999369711624139627591 after 68.5s
 }
