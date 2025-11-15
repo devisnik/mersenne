@@ -84,8 +84,8 @@ fun main() {
     val trialedFactors = database.trialFactoringQueries.selectAll().executeAsList()
     val trialedPollards = database.trialPollardQueries.selectAll().executeAsList()
 
-    val runFindFactor = false
-    val runPollard = true
+    val runFindFactor = true
+    val runPollard = false
     val runLucasLehmer = false
 
 //    if (runPollard) {
@@ -94,8 +94,8 @@ fun main() {
 //        AllocationMonitor.enable()
 //    }
 
-    runBlocking(Dispatchers.Default.limitedParallelism(5, "work scheduler")) {
-        (700_000..800_000)
+    runBlocking(Dispatchers.Default.limitedParallelism(8, "work scheduler")) {
+        (800_000..900_000)
             .asFlow()
             .filter { n -> n.isPrime() }
             .filter { n -> knownPrimes.contains(n).not() }
