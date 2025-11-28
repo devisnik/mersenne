@@ -84,9 +84,9 @@ fun main() {
     val trialedFactors = database.trialFactoringQueries.selectAll().executeAsList()
     val trialedPollards = database.trialPollardQueries.selectAll().executeAsList()
 
-    val runFindFactor = true
+    val runFindFactor = false
     val runPollard = false
-    val runLucasLehmer = false
+    val runLucasLehmer = true
 
 //    if (runPollard) {
 //        // JGmp provides some memory management facilities, slows down execution though, so we try to avoid it
@@ -94,8 +94,8 @@ fun main() {
 //        AllocationMonitor.enable()
 //    }
 
-    runBlocking(Dispatchers.Default.limitedParallelism(8, "work scheduler")) {
-        (800_000..900_000)
+    runBlocking(Dispatchers.Default.limitedParallelism(4, "work scheduler")) {
+        (800_000..1_000_000)
             .asFlow()
             .filter { n -> n.isPrime() }
             .filter { n -> knownPrimes.contains(n).not() }
@@ -108,7 +108,7 @@ fun main() {
                     val start = TimeSource.Monotonic.markNow()
 
                     if (runFindFactor) {
-                        val maxPow2 = 47
+                        val maxPow2 = 48
                         val trialedPow2 = trialedFactors
                             .filter { f -> f.exponent.toInt() == exponent }
                             .maxOfOrNull { f -> f.maxPower.toInt() }
@@ -352,7 +352,9 @@ private fun lucasNumberGmp(number: Mersenne): BigInt {
     val lower = MPZ()
     val upper = MPZ()
     for (i in 2 until number.exponent) {
-        lucas.mulAssign(lucas).subUiAssign(2).remAssign(number, nMPZ, lower, upper)
+//        lucas.mulAssign(lucas).subUiAssign(2).remAssign(number, nMPZ, lower, upper)
+        lucas.powUiAssign(2).subUiAssign(2).remAssign(number, nMPZ, lower, upper)
+//        lucas.powmUiAssign(2, nMPZ)
     }
     return lucas.toBigInt()
 }
