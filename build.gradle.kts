@@ -32,6 +32,7 @@ version = "1.0-SNAPSHOT"
 // }
 
 dependencies {
+    implementation("com.google.guava:guava:33.5.0-jre")
     implementation("it.unich.jgmp:jgmp:1.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
     implementation("app.cash.sqldelight:sqlite-driver:2.1.0")

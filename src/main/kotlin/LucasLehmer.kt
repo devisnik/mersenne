@@ -2,6 +2,7 @@
 
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import com.google.common.math.LongMath
 import de.devisnik.mersenne.data.Composite
 import de.devisnik.mersenne.data.Prime
 import de.devisnik.mersenne.data.TrialFactoring
@@ -27,11 +28,18 @@ https://www.mersenne.org/
 fun main() {
     test()
 
-//    val mersenne = Mersenne(512641)
+//    println(findFactor(Mersenne(800171), 0..30))
+//    return
+
+//    val now = TimeSource.Monotonic.markNow()
 //    println("fac of findFactor: ${findFactor(Mersenne(512641), 0..47)}")
+//    println(now.elapsedNow())
 //    println("fac of findFactorGmp: ${findFactorGmp(Mersenne(512641), 0..47)}")
+//    println(now.elapsedNow())
 //    println("fac of findFactor: ${findFactor(Mersenne(512747), 0..47)}")
+//    println(now.elapsedNow())
 //    println("fac of findFactorGmp: ${findFactorGmp(Mersenne(512747), 0..47)}")
+//    println(now.elapsedNow())
 //    return
 
     // 2^414107 - 1 has pollard factor 2716057609264708633 after 1m 36.260472542s
@@ -95,7 +103,7 @@ fun main() {
 //    }
 
     runBlocking(Dispatchers.Default.limitedParallelism(4, "work scheduler")) {
-        (800_000..1_000_000)
+        (900_000..1_000_000)
             .asFlow()
             .filter { n -> n.isPrime() }
             .filter { n -> knownPrimes.contains(n).not() }
@@ -108,7 +116,7 @@ fun main() {
                     val start = TimeSource.Monotonic.markNow()
 
                     if (runFindFactor) {
-                        val maxPow2 = 48
+                        val maxPow2 = 49
                         val trialedPow2 = trialedFactors
                             .filter { f -> f.exponent.toInt() == exponent }
                             .maxOfOrNull { f -> f.maxPower.toInt() }
@@ -148,7 +156,7 @@ fun main() {
 
                             ONE -> println("$number fails pollard after ${start.elapsedNow().formatted()}")
                             else -> {
-                                println("$number has pollard factor $pollard after ${start.elapsedNow().formatted()}")
+                                println(">>>>> $number has pollard factor $pollard after ${start.elapsedNow().formatted()}")
                                 database.reportComposite(exponent, "pollard", pollard.toString())
                                 return@launch
                             }
@@ -158,7 +166,7 @@ fun main() {
 
                     if (runLucasLehmer) {
                         if (lucasNumberGmp(number) == ZERO) {
-                            println("$number is prime after ${start.elapsedNow().formatted()}")
+                            println(">>>>> $number is prime after ${start.elapsedNow().formatted()}")
                             database.reportPrime(exponent)
                         } else {
                             println("$number fails Lucas-Lehmer after ${start.elapsedNow().formatted()}")
@@ -307,7 +315,8 @@ private fun findFactor(number: Mersenne, pow2Range: ClosedRange<Int> = 0..46): L
         candidate += twoTimesP
         candidateMod8 = (candidateMod8 + twoTimesPmod8) and 7 // mod 8
         if (candidateMod8 == 3 || candidateMod8 == 5) continue
-        if (candidate.hasSmallFactor()) continue
+//        if (candidate.hasSmallFactor()) continue
+        if (LongMath.isPrime(candidate).not()) continue
         if (number % candidate == 0L) return candidate
     }
     return null
@@ -326,14 +335,15 @@ private fun findFactorGmp(number: Mersenne, pow2Range: ClosedRange<Int> = 0..46)
     var candidate = firstIteration * twoTimesP + 1
     var candidateMod8 = ((firstIteration * twoTimesPmod8 + 1) % 8).toInt()
 
-//    val buffer = MPZ()
+    val buffer = MPZ()
     for (k in (firstIteration + 1)..iterations) {
         candidate += twoTimesP
         candidateMod8 = (candidateMod8 + twoTimesPmod8) and 7 // mod 8
         if (candidateMod8 == 3 || candidateMod8 == 5) continue
-        if (candidate.hasSmallFactor()) continue
-        if (nMPZ.modUi(candidate) == 0L) return candidate
-//        if (remGmp(number, candidate, buffer) == 0L) return candidate  --> slow
+//        if (candidate.hasSmallFactor()) continue
+        if (LongMath.isPrime(candidate).not()) continue
+        if (buffer.modUiAssign(nMPZ, candidate) == 0L) return candidate
+//        if (remGmp(number, candidate, buffer) == 0L) return candidate  //--> slower
     }
     return null
 }
@@ -359,10 +369,11 @@ private fun lucasNumberGmp(number: Mersenne): BigInt {
     return lucas.toBigInt()
 }
 
-private fun MPZ.toBigInt() = if (this.isZero) ZERO else this.bigInteger
+fun MPZ.toBigInt() = if (this.isZero) ZERO else this.bigInteger
 
 private fun test() {
     check(findFactor(Mersenne(exponent = 11)) == 23L) { "findFactor for 2^11-1" }
+    check(findFactor(Mersenne(800171)) == 1600343L) { "findFactor for 2^800171-1"}
 
     check(lucasNumber(Mersenne(2)) == bigInt(4)) { "lucasNumber 2" }
     check(lucasNumber(Mersenne(3)) == bigInt(0)) { "2^3-1 is prime" }

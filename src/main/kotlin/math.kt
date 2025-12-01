@@ -154,14 +154,15 @@ operator fun Mersenne.rem(modulus: Long): Long {
 fun remGmp(number: Mersenne, modulus: Long, buffer: MPZ): Long {
     var result: Long = 1L
     val bigR = buffer
-    for (i in 30 downTo 0) {
+    val highestOneBit = 32 - number.exponent.countLeadingZeroBits()
+    for (i in highestOneBit downTo 0) {
         if (result > Integer.MAX_VALUE) {
-            bigR.set(result)
-            result = bigR.powUiAssign(2).modUi(modulus)
+//            bigR.set(result)
+            result = bigR.powUiAssign(result, 2).modUiAssign(modulus)
         } else {
             result = (result * result) % modulus
         }
-        if ((number.exponent and (1 shl i)) != 0) result = (2 * result) % modulus
+        if ((number.exponent and (1 shl i)) != 0) result = (result shl 1) % modulus
     }
     return (result - 1) % modulus
 }
@@ -323,4 +324,12 @@ fun main() {
     // 2^683453-1 has pollard factor 1715406527677984449999369711624139627591 after 68.5s
     // 2^739439-1 has pollard factor 17212412689932777480238687432200049 after 167.5s
     // 2^807479-1 has pollard factor 1555987463052712970013239056279807327 after 204.8s
+    // 2^926423-1 has pollard factor 2654440991007935822823140629300655762137543 after 220.3s
+    // 2^947119-1 has pollard factor 151280413048281777615769323712161637055207 after 227.3s
+    // 2^964897-1 has pollard factor 10382857880845122488540675408087762632743329705073364580777807 after 221.1s
+    // 2^971051-1 has pollard factor 27749479743310333888032824316930465031 after 231.9s
+    // 2^976909-1 has pollard factor 3202085856519934974918638092735085087 after 218.3s
+    // 2^986729-1 has pollard factor 34350248839158386365228769981161 after 121.2s
+
+    check(Mersenne(800171).asBigInt.mod(bigInt("1600343")) == bigInt(0))
 }
